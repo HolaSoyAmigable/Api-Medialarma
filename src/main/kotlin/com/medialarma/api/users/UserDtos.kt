@@ -10,6 +10,8 @@ data class UserResponse(
     val displayName: String,
     val timezone: String,
     val createdAt: String,
+    /** PATIENT o CAREGIVER. */
+    val role: String,
 )
 
 @Serializable
@@ -24,6 +26,7 @@ fun User.toResponse() = UserResponse(
     displayName = displayName,
     timezone = timezone,
     createdAt = createdAt.toString(),
+    role = role.name,
 )
 
 fun UpdateProfileRequest.validate() = validateFields {

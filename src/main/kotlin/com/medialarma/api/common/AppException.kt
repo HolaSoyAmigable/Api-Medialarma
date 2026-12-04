@@ -25,6 +25,16 @@ sealed class AppException(
     class Unauthorized(code: String = "UNAUTHORIZED", message: String = "No autenticado") :
         AppException(401, code, message)
 
+    /** El usuario está autenticado, pero su rol no permite la operación (por ejemplo, un paciente en /caregiver). */
+    class Forbidden(code: String = "FORBIDDEN_ROLE", message: String) :
+        AppException(403, code, message)
+
+    class PayloadTooLarge(code: String, message: String) :
+        AppException(413, code, message)
+
+    class UnsupportedMediaType(message: String) :
+        AppException(415, "UNSUPPORTED_MEDIA_TYPE", message)
+
     class NotFound(resource: String = "Recurso") :
         AppException(404, "NOT_FOUND", "$resource no encontrado")
 

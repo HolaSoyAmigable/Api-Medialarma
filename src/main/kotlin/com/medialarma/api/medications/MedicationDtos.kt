@@ -34,6 +34,8 @@ data class MedicationResponse(
     val createdAt: String,
     val updatedAt: String,
     val deletedAt: String?,
+    /** Cuándo se subió la foto actual; null si no tiene (GET /medications/{id}/photo da 404). */
+    val photoUpdatedAt: String?,
 )
 
 fun Medication.toResponse() = MedicationResponse(
@@ -47,6 +49,7 @@ fun Medication.toResponse() = MedicationResponse(
     createdAt = createdAt.toString(),
     updatedAt = updatedAt.toString(),
     deletedAt = deletedAt?.toString(),
+    photoUpdatedAt = photoUpdatedAt?.toString(),
 )
 
 fun MedicationRequest.validateForCreate(): NewMedication {

@@ -4,7 +4,13 @@ info:
   version: "1.0"
   description: |
     Servicio de respaldo y sincronización para una aplicación Android de control de medicamentos y recordatorios.
-    La API **no envía notificaciones**: los recordatorios los programa la app en el dispositivo.
+    Los recordatorios de cada toma los programa la app en el dispositivo. La API solo envía **avisos push a los cuidadores**
+    (Firebase Cloud Messaging) cuando un paciente omite u olvida una toma, si el servidor tiene `FIREBASE_CREDENTIALS`.
+
+    ## Roles
+    Cada cuenta es `PATIENT` (toma medicamentos; por defecto) o `CAREGIVER` (acompaña a pacientes, solo consulta).
+    El paciente genera un código de 6 caracteres (`POST /links/code`, 24 horas, un solo uso) y el cuidador lo usa en
+    `POST /caregiver/patients`. Una ruta de otro rol responde `403 FORBIDDEN_ROLE`.
 
     ## Convenciones
     - Todas las rutas cuelgan de `/api/v1`. Los cuerpos son JSON (`Content-Type: application/json`); los campos desconocidos se ignoran.
@@ -23,7 +29,7 @@ info:
     La lista completa de códigos con su estado HTTP está en la extensión `x-errorCodes` de este documento.
 
     ## Límite de peticiones
-    `/auth/*`: 10 por minuto por IP. Resto de rutas autenticadas: 120 por minuto por usuario. Las respuestas permitidas traen `X-RateLimit-Limit`, `X-RateLimit-Remaining` y `X-RateLimit-Reset`; al superar el límite se responde `429 RATE_LIMITED` con la cabecera `Retry-After` (segundos).
+    `/auth/*`: 10 por minuto por IP. `/contact`: 5 cada 10 minutos por IP. Resto de rutas autenticadas: 120 por minuto por usuario. Las respuestas permitidas traen `X-RateLimit-Limit`, `X-RateLimit-Remaining` y `X-RateLimit-Reset`; al superar el límite se responde `429 RATE_LIMITED` con la cabecera `Retry-After` (segundos).
 
     ## Sincronización
     Los listados (`/medications`, `/schedules`, `/intakes`) comparten paginación por cursor y sincronización incremental (`limit`, `cursor`, `updatedSince`, `includeDeleted`), siempre ordenados por `(updatedAt, id)`. La app debe pedir `updatedSince` igual a su última sincronización menos 5 segundos y seguir `nextCursor` hasta que sea `null`.
@@ -40,19 +46,28 @@ tags:
   - name: Horarios
   - name: Tomas
   - name: Estadísticas
+  - name: Fotos
+  - name: Cuidadores
+  - name: Dispositivos
+  - name: Contacto
 x-errorCodes:
   MALFORMED_REQUEST: 400
   VALIDATION_ERROR: 400
   INVALID_REFERENCE: 400
+  INVALID_PHOTO: 400
+  INVALID_LINK_CODE: 400
   UNAUTHORIZED: 401
   TOKEN_EXPIRED: 401
   INVALID_CREDENTIALS: 401
   INVALID_REFRESH_TOKEN: 401
+  FORBIDDEN_ROLE: 403
   NOT_FOUND: 404
   EMAIL_ALREADY_EXISTS: 409
   ID_ALREADY_EXISTS: 409
   DUPLICATE_INTAKE: 409
   QUOTA_EXCEEDED: 409
+  ALREADY_LINKED: 409
+  PHOTO_TOO_LARGE: 413
   UNSUPPORTED_MEDIA_TYPE: 415
   RATE_LIMITED: 429
   INTERNAL_ERROR: 500
@@ -94,6 +109,7 @@ paths:
               password: UnaClaveSegura123
               displayName: Oscar
               timezone: America/Mexico_City
+              role: PATIENT
       responses:
         '201':
           description: Cuenta creada.
@@ -601,6 +617,276 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '429': { $ref: '#/components/responses/RateLimited' }
+  /medications/{id}/photo:
+    put:
+      tags: [Fotos]
+      summary: Sube o reemplaza la foto del medicamento
+      description: |
+        El cuerpo es la imagen tal cual (no JSON), con `Content-Type: image/jpeg` o `image/png`, de hasta 2 MB.
+        Marca el medicamento como modificado (`photoUpdatedAt` y `updatedAt`) para que los demás teléfonos lo descarguen al sincronizar.
+      operationId: uploadMedicationPhoto
+      parameters:
+        - { $ref: '#/components/parameters/IdPath' }
+      requestBody:
+        required: true
+        content:
+          image/jpeg:
+            schema: { type: string, format: binary }
+          image/png:
+            schema: { type: string, format: binary }
+      responses:
+        '200':
+          description: Foto guardada; devuelve el medicamento con su nuevo `photoUpdatedAt`.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Medication' }
+        '400':
+          description: Foto vacía o que no es una imagen del tipo declarado (`INVALID_PHOTO`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '413':
+          description: La foto pesa más de 2 MB (`PHOTO_TOO_LARGE`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '415':
+          description: El `Content-Type` no es `image/jpeg` ni `image/png` (`UNSUPPORTED_MEDIA_TYPE`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+    get:
+      tags: [Fotos]
+      summary: Descarga la foto del medicamento
+      operationId: getMedicationPhoto
+      parameters:
+        - { $ref: '#/components/parameters/IdPath' }
+      responses:
+        '200':
+          description: 'La imagen, con la cabecera Cache-Control private, no-store.'
+          content:
+            image/jpeg:
+              schema: { type: string, format: binary }
+            image/png:
+              schema: { type: string, format: binary }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404':
+          description: El medicamento no existe, es ajeno, está borrado o no tiene foto (`NOT_FOUND`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /links/code:
+    post:
+      tags: [Cuidadores]
+      summary: Genera el código para vincular a un cuidador (solo pacientes)
+      description: Código de 6 caracteres (sin 0/O ni 1/I/L), válido 24 horas y de un solo uso. Generar uno nuevo invalida el anterior.
+      operationId: createLinkCode
+      responses:
+        '201':
+          description: Código generado.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LinkCode' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /links/caregivers:
+    get:
+      tags: [Cuidadores]
+      summary: Cuidadores que acompañan al paciente (solo pacientes)
+      operationId: listCaregivers
+      responses:
+        '200':
+          description: Cuidadores, del vínculo más antiguo al más reciente.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/LinkedUser' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /links/caregivers/{id}:
+    delete:
+      tags: [Cuidadores]
+      summary: Quita a un cuidador (solo pacientes)
+      description: Idempotente; quitar a alguien que no estaba vinculado también responde 204.
+      operationId: removeCaregiver
+      parameters:
+        - { $ref: '#/components/parameters/IdPath' }
+      responses:
+        '204':
+          description: Vínculo eliminado.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /caregiver/patients:
+    get:
+      tags: [Cuidadores]
+      summary: Pacientes del cuidador (solo cuidadores)
+      operationId: listPatients
+      responses:
+        '200':
+          description: Pacientes ordenados por nombre.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/LinkedUser' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+    post:
+      tags: [Cuidadores]
+      summary: Vincula a un paciente con su código (solo cuidadores)
+      description: El código se acepta en minúsculas y con espacios o guiones (`k7m 2qx`). Al usarse deja de servir.
+      operationId: linkPatient
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LinkPatientRequest' }
+            example: { code: K7M2QX }
+      responses:
+        '201':
+          description: Paciente vinculado.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LinkedUser' }
+        '400':
+          description: Código mal escrito (`VALIDATION_ERROR`) o que no existe, ya se usó o venció (`INVALID_LINK_CODE`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: Ya acompaña a ese paciente (`ALREADY_LINKED`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /caregiver/patients/{id}:
+    delete:
+      tags: [Cuidadores]
+      summary: Deja de acompañar a un paciente (solo cuidadores)
+      description: Idempotente; también responde 204 si no estaban vinculados.
+      operationId: removePatient
+      parameters:
+        - { $ref: '#/components/parameters/IdPath' }
+      responses:
+        '204':
+          description: Vínculo eliminado.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /caregiver/patients/{id}/adherence:
+    get:
+      tags: [Cuidadores]
+      summary: Cumplimiento de un paciente vinculado (solo cuidadores)
+      description: Igual que `/stats/adherence`, pero de un paciente. Un paciente no vinculado responde 404.
+      operationId: getPatientAdherence
+      parameters:
+        - { $ref: '#/components/parameters/IdPath' }
+        - { $ref: '#/components/parameters/RangeFrom' }
+        - { $ref: '#/components/parameters/RangeTo' }
+      responses:
+        '200':
+          description: Estadísticas del rango.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdherenceReport' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /caregiver/patients/{id}/intakes:
+    get:
+      tags: [Cuidadores]
+      summary: Tomas de un paciente vinculado (solo cuidadores)
+      description: Tomas no borradas con `scheduledAt` en [from, to), de la más reciente a la más antigua (máximo 500).
+      operationId: getPatientIntakes
+      parameters:
+        - { $ref: '#/components/parameters/IdPath' }
+        - { $ref: '#/components/parameters/RangeFrom' }
+        - { $ref: '#/components/parameters/RangeTo' }
+      responses:
+        '200':
+          description: Tomas del paciente.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/PatientIntake' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /devices:
+    post:
+      tags: [Dispositivos]
+      summary: Registra el token de Firebase del teléfono
+      description: Si el token lo tenía otra cuenta (se cambió de sesión en el teléfono), pasa a la cuenta actual.
+      operationId: registerDevice
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DeviceRequest' }
+      responses:
+        '204':
+          description: Dispositivo registrado.
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /devices/{token}:
+    delete:
+      tags: [Dispositivos]
+      summary: Da de baja el token (al cerrar sesión)
+      description: Idempotente; un token inexistente o de otra cuenta también responde 204.
+      operationId: unregisterDevice
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema: { type: string, maxLength: 512 }
+      responses:
+        '204':
+          description: Dispositivo dado de baja.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /contact:
+    post:
+      tags: [Contacto]
+      summary: Envía un mensaje del formulario "Contáctame"
+      description: Público (no requiere sesión). Límite de 5 mensajes cada 10 minutos por IP.
+      operationId: sendContact
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ContactRequest' }
+      responses:
+        '201':
+          description: Mensaje recibido.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ContactResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '429': { $ref: '#/components/responses/RateLimited' }
 components:
   securitySchemes:
     bearerAuth:
@@ -630,6 +916,18 @@ components:
       in: query
       description: Solo registros con `updatedAt` mayor o igual a este instante.
       schema: { type: string, format: date-time }
+    RangeFrom:
+      name: from
+      in: query
+      required: true
+      description: Inicio del rango (inclusivo), sobre scheduledAt.
+      schema: { type: string, format: date-time }
+    RangeTo:
+      name: to
+      in: query
+      required: true
+      description: Fin del rango (exclusivo). Máximo 366 días después de from.
+      schema: { type: string, format: date-time }
     IncludeDeleted:
       name: includeDeleted
       in: query
@@ -650,6 +948,11 @@ components:
               requestId: b7e2c1d4-5a6f-4c1b-9f3e-2d8a7c6b5e41
     Unauthorized:
       description: Token ausente o inválido (`UNAUTHORIZED`) o expirado (`TOKEN_EXPIRED`; la app debe renovarlo con `/auth/refresh`).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    Forbidden:
+      description: El rol de la cuenta no permite esta operación (`FORBIDDEN_ROLE`).
       content:
         application/json:
           schema: { $ref: '#/components/schemas/ErrorResponse' }
@@ -704,6 +1007,7 @@ components:
         password: { type: string, description: De 8 a 72 bytes en UTF-8., writeOnly: true }
         displayName: { type: string, minLength: 1, maxLength: 60 }
         timezone: { type: string, description: Identificador IANA. Por defecto America/Mexico_City., example: America/Mexico_City }
+        role: { type: string, enum: [PATIENT, CAREGIVER], default: PATIENT }
     LoginRequest:
       type: object
       required: [email, password]
@@ -729,6 +1033,7 @@ components:
         displayName: { type: string }
         timezone: { type: string }
         createdAt: { type: string, format: date-time }
+        role: { type: string, enum: [PATIENT, CAREGIVER] }
     Tokens:
       type: object
       properties:
@@ -765,6 +1070,7 @@ components:
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
         deletedAt: { type: string, format: date-time, nullable: true }
+        photoUpdatedAt: { type: string, format: date-time, nullable: true, description: Cuándo se subió la foto actual; null si no tiene. }
     MedicationPage:
       type: object
       properties:
@@ -857,3 +1163,47 @@ components:
         byMedication:
           type: array
           items: { $ref: '#/components/schemas/MedicationAdherence' }
+    LinkCode:
+      type: object
+      properties:
+        code: { type: string, example: K7M2QX, description: 6 caracteres. }
+        expiresAt: { type: string, format: date-time }
+    LinkPatientRequest:
+      type: object
+      required: [code]
+      properties:
+        code: { type: string, example: K7M2QX }
+    LinkedUser:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        displayName: { type: string }
+        email: { type: string }
+        linkedAt: { type: string, format: date-time }
+    PatientIntake:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        medicationId: { type: string, format: uuid }
+        medicationName: { type: string }
+        scheduledAt: { type: string, format: date-time }
+        status: { $ref: '#/components/schemas/IntakeStatus' }
+        takenAt: { type: string, format: date-time, nullable: true }
+    DeviceRequest:
+      type: object
+      required: [token]
+      properties:
+        token: { type: string, maxLength: 512, description: Token de Firebase Cloud Messaging del teléfono. }
+        platform: { type: string, enum: [android], default: android }
+    ContactRequest:
+      type: object
+      required: [name, email, message]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 60 }
+        email: { type: string, format: email, maxLength: 254 }
+        message: { type: string, minLength: 1, maxLength: 2000 }
+    ContactResponse:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        receivedAt: { type: string, format: date-time }

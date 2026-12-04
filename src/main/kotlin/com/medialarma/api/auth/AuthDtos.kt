@@ -1,6 +1,7 @@
 package com.medialarma.api.auth
 
 import com.medialarma.api.common.validateFields
+import com.medialarma.api.users.Role
 import com.medialarma.api.users.UserResponse
 import com.medialarma.api.users.UserRules
 import kotlinx.serialization.Serializable
@@ -13,8 +14,10 @@ data class RegisterRequest(
     val password: String = "",
     val displayName: String = "",
     val timezone: String? = null,
+    /** PATIENT (por defecto) o CAREGIVER. */
+    val role: String? = null,
 ) {
-    override fun toString() = "RegisterRequest(email=$email)"
+    override fun toString() = "RegisterRequest(email=$email, role=$role)"
 }
 
 @Serializable
@@ -52,4 +55,8 @@ fun RegisterRequest.validate() = validateFields {
     field("password", UserRules.passwordIssue(password))
     field("displayName", UserRules.displayNameIssue(UserRules.normalizeDisplayName(displayName)))
     timezone?.let { field("timezone", UserRules.timezoneIssue(it)) }
+    role?.let { field("role", if (Role.fromText(it) == null) "Debe ser PATIENT o CAREGIVER" else null) }
 }
+
+/** Rol pedido al registrarse; sin rol, la cuenta es de paciente (así se comportaban las versiones anteriores). */
+fun RegisterRequest.roleOrDefault(): Role = role?.let { Role.fromText(it) } ?: Role.PATIENT

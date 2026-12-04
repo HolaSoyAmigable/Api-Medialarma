@@ -28,6 +28,7 @@ class ExposedUserRepository(private val database: Database) : UserRepository {
                     it[UsersTable.timezone] = user.timezone
                     it[UsersTable.createdAt] = user.createdAt.toUtcOffset()
                     it[UsersTable.updatedAt] = user.updatedAt.toUtcOffset()
+                    it[UsersTable.role] = user.role.name
                 }
             }
             true
@@ -77,4 +78,5 @@ private fun ResultRow.toUser() = User(
     timezone = this[UsersTable.timezone],
     createdAt = this[UsersTable.createdAt].toInstant(),
     updatedAt = this[UsersTable.updatedAt].toInstant(),
+    role = Role.fromText(this[UsersTable.role]) ?: Role.PATIENT,
 )

@@ -46,6 +46,12 @@ services:
       JWT_SECRET: ${JWT_SECRET:?Falta JWT_SECRET en el archivo .env}
       JWT_ISSUER: medialarma-api
       JWT_AUDIENCE: medialarma-app
+      # Avisos push a cuidadores (opcional). Ruta DENTRO del contenedor al JSON de la cuenta de servicio de Firebase.
+      # Vacia = la API funciona igual y solo anota los avisos en el log. Ver docs/DESPLIEGUE.md, seccion 6.4.
+      FIREBASE_CREDENTIALS: ${FIREBASE_CREDENTIALS:-}
+    # Descomenta si usas push: monta el JSON (que nunca se sube al repositorio) en modo solo lectura.
+    # volumes:
+    #   - ./secrets/firebase-service-account.json:/run/secrets/firebase-service-account.json:ro
     # El contrato decia 512m. Heap 320m + metaspace hasta 128m + hilos y buffers de Netty dejan poco margen;
     # 640m evita que Docker mate el contenedor por memoria. Se confirma con "docker stats".
     mem_limit: 640m

@@ -6,3 +6,7 @@ build/
 out/
 .kotlin/
 backups/
+
+# Cuenta de servicio de Firebase (push): nunca se sube
+secrets/
+*service-account*.json

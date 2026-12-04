@@ -16,6 +16,8 @@ data class Medication(
     val createdAt: Instant,
     val updatedAt: Instant,
     val deletedAt: Instant?,
+    /** Cuándo se subió la foto actual; null si no tiene. */
+    val photoUpdatedAt: Instant? = null,
 )
 
 /** Campos que el cliente puede escribir, ya validados y normalizados. */

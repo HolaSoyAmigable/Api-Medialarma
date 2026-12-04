@@ -12,6 +12,7 @@ object UsersTable : Table("users") {
     val timezone = varchar("timezone", 64)
     val createdAt = timestampWithTimeZone("created_at")
     val updatedAt = timestampWithTimeZone("updated_at")
+    val role = varchar("role", 10)
 
     override val primaryKey = PrimaryKey(id)
 }

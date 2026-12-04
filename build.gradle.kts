@@ -49,6 +49,9 @@ dependencies {
 
     implementation(libs.bcrypt)
 
+    // Avisos push a los cuidadores (Firebase Cloud Messaging). Solo envía si existe FIREBASE_CREDENTIALS.
+    implementation(libs.firebase.admin)
+
     testImplementation(libs.ktor.server.test.host)
     testImplementation(libs.kotlin.test)
     testImplementation(libs.mockk)

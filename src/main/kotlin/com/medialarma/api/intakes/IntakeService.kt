@@ -18,6 +18,7 @@ class IntakeService(
     private val medications: MedicationRepository,
     private val schedules: ScheduleRepository,
     private val clock: Clock,
+    private val alerts: DoseAlerts = DoseAlerts.None,
 ) {
     suspend fun list(userId: UUID, query: SyncQuery, filter: IntakeFilter): Page<Intake> =
         intakes.listChanges(userId, query, filter)
@@ -60,7 +61,10 @@ class IntakeService(
             updatedAt = now,
             deletedAt = null,
         )
-        if (intakes.create(userId, intake)) return CreateIntakeResult(intake, created = true)
+        if (intakes.create(userId, intake)) {
+            alerts.onIntakeSaved(userId, intake, previousStatus = null)
+            return CreateIntakeResult(intake, created = true)
+        }
 
         // 5. El insert falló por unicidad. Puede ser una petición idéntica que ganó la carrera (se devuelve lo
         //    guardado), otra toma que ocupó la ranura, o un id que pertenece a otro usuario.
@@ -84,7 +88,9 @@ class IntakeService(
             }
         }
         if (immutableIssues.isNotEmpty()) throw AppException.Validation(immutableIssues)
-        return intakes.update(userId, id, update.input, clock.nowUtc()) ?: throw notFound()
+        val updated = intakes.update(userId, id, update.input, clock.nowUtc()) ?: throw notFound()
+        if (updated.status != current.status) alerts.onIntakeSaved(userId, updated, previousStatus = current.status)
+        return updated
     }
 
     /** Idempotente: borrar algo que ya estaba borrado termina bien. Una toma ajena o inexistente da 404. */

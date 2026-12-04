@@ -17,6 +17,7 @@ object MedicationsTable : Table("medications") {
     val createdAt = timestampWithTimeZone("created_at")
     val updatedAt = timestampWithTimeZone("updated_at")
     val deletedAt = timestampWithTimeZone("deleted_at").nullable()
+    val photoUpdatedAt = timestampWithTimeZone("photo_updated_at").nullable()
 
     override val primaryKey = PrimaryKey(id)
 }

@@ -13,6 +13,7 @@ import com.medialarma.api.common.toUtcOffset
 import com.medialarma.api.schedules.SchedulesTable
 import org.jetbrains.exposed.v1.core.*
 import org.jetbrains.exposed.v1.jdbc.Database
+import org.jetbrains.exposed.v1.jdbc.deleteWhere
 import org.jetbrains.exposed.v1.jdbc.insert
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.update
@@ -29,6 +30,12 @@ private val syncColumns = SyncColumns(
 // Dentro de los bloques de Exposed, un nombre sin calificar se refiere al parámetro local y no a la columna:
 // por eso las columnas siempre se escriben como MedicationsTable.xxx.
 class ExposedMedicationRepository(private val database: Database) : MedicationRepository {
+
+    companion object {
+        /** Lee un medicamento por id sin filtrar por dueño. Solo se usa dentro de una transacción ya abierta. */
+        fun selectMedication(id: UUID): Medication =
+            MedicationsTable.selectAll().where { MedicationsTable.id eq id }.single().toMedication()
+    }
 
     override suspend fun findById(userId: UUID, id: UUID, includeDeleted: Boolean): Medication? = database.dbQuery {
         MedicationsTable.selectAll()
@@ -81,11 +88,7 @@ class ExposedMedicationRepository(private val database: Database) : MedicationRe
                 it[MedicationsTable.active] = input.active
                 it[MedicationsTable.updatedAt] = updatedAt.toUtcOffset()
             }
-            if (updated == 0) {
-                null
-            } else {
-                MedicationsTable.selectAll().where { MedicationsTable.id eq id }.single().toMedication()
-            }
+            if (updated == 0) null else selectMedication(id)
         }
 
     override suspend fun softDelete(userId: UUID, id: UUID, at: Instant): Boolean = database.dbQuery {
@@ -106,6 +109,8 @@ class ExposedMedicationRepository(private val database: Database) : MedicationRe
                 it[SchedulesTable.deletedAt] = now
                 it[SchedulesTable.updatedAt] = now
             }
+            // La foto de un medicamento borrado ya no se puede ver: se libera el espacio.
+            MedicationPhotosTable.deleteWhere { MedicationPhotosTable.medicationId eq id }
         }
         deleted > 0
     }
@@ -138,4 +143,5 @@ private fun ResultRow.toMedication() = Medication(
     createdAt = this[MedicationsTable.createdAt].toInstant(),
     updatedAt = this[MedicationsTable.updatedAt].toInstant(),
     deletedAt = this[MedicationsTable.deletedAt]?.toInstant(),
+    photoUpdatedAt = this[MedicationsTable.photoUpdatedAt]?.toInstant(),
 )

@@ -1,0 +1,238 @@
+.
+├── docs
+│   ├── cambios-al-contrato-fase9.md
+│   └── DESPLIEGUE.md
+├── gradle
+│   ├── wrapper
+│   │   ├── gradle-wrapper.jar
+│   │   └── gradle-wrapper.properties
+│   └── libs.versions.toml
+├── loadtest
+│   └── medialarma.js
+├── scripts
+│   ├── backup.sh
+│   ├── deploy.ps1
+│   └── restore-test.sh
+├── src
+│   ├── main
+│   │   ├── kotlin
+│   │   │   └── com
+│   │   │       └── medialarma
+│   │   │           └── api
+│   │   │               ├── auth
+│   │   │               │   ├── AuthDtos.kt
+│   │   │               │   ├── AuthMappers.kt
+│   │   │               │   ├── AuthModule.kt
+│   │   │               │   ├── AuthPrincipal.kt
+│   │   │               │   ├── AuthRoutes.kt
+│   │   │               │   ├── AuthService.kt
+│   │   │               │   ├── ExposedRefreshTokenRepository.kt
+│   │   │               │   ├── PasswordHasher.kt
+│   │   │               │   ├── RefreshTokenRepository.kt
+│   │   │               │   ├── RefreshTokensTable.kt
+│   │   │               │   └── TokenService.kt
+│   │   │               ├── care
+│   │   │               │   ├── Care.kt
+│   │   │               │   ├── CareDtos.kt
+│   │   │               │   ├── CareModule.kt
+│   │   │               │   ├── CareRepository.kt
+│   │   │               │   ├── CareRoutes.kt
+│   │   │               │   ├── CareService.kt
+│   │   │               │   ├── CareTables.kt
+│   │   │               │   └── ExposedCareRepository.kt
+│   │   │               ├── common
+│   │   │               │   ├── AppException.kt
+│   │   │               │   ├── DbErrors.kt
+│   │   │               │   ├── DbQuery.kt
+│   │   │               │   ├── ErrorResponse.kt
+│   │   │               │   ├── Instants.kt
+│   │   │               │   ├── Pagination.kt
+│   │   │               │   ├── PathParams.kt
+│   │   │               │   ├── SyncQueries.kt
+│   │   │               │   ├── TextRules.kt
+│   │   │               │   ├── TimeUtils.kt
+│   │   │               │   ├── Uuids.kt
+│   │   │               │   └── Validation.kt
+│   │   │               ├── config
+│   │   │               │   ├── AppConfig.kt
+│   │   │               │   └── DatabaseFactory.kt
+│   │   │               ├── contact
+│   │   │               │   └── Contact.kt
+│   │   │               ├── devices
+│   │   │               │   └── Devices.kt
+│   │   │               ├── health
+│   │   │               │   ├── ExposedHealthRepository.kt
+│   │   │               │   ├── HealthModule.kt
+│   │   │               │   ├── HealthRepository.kt
+│   │   │               │   ├── HealthRoutes.kt
+│   │   │               │   └── HealthService.kt
+│   │   │               ├── intakes
+│   │   │               │   ├── DoseAlerts.kt
+│   │   │               │   ├── ExposedIntakeRepository.kt
+│   │   │               │   ├── Intake.kt
+│   │   │               │   ├── IntakeDtos.kt
+│   │   │               │   ├── IntakeFilterParser.kt
+│   │   │               │   ├── IntakeRepository.kt
+│   │   │               │   ├── IntakeRoutes.kt
+│   │   │               │   ├── IntakeRules.kt
+│   │   │               │   ├── IntakeService.kt
+│   │   │               │   ├── IntakesModule.kt
+│   │   │               │   └── IntakesTable.kt
+│   │   │               ├── medications
+│   │   │               │   ├── ExposedMedicationRepository.kt
+│   │   │               │   ├── Medication.kt
+│   │   │               │   ├── MedicationDtos.kt
+│   │   │               │   ├── MedicationPhotoRoutes.kt
+│   │   │               │   ├── MedicationPhotos.kt
+│   │   │               │   ├── MedicationRepository.kt
+│   │   │               │   ├── MedicationRoutes.kt
+│   │   │               │   ├── MedicationRules.kt
+│   │   │               │   ├── MedicationService.kt
+│   │   │               │   ├── MedicationsModule.kt
+│   │   │               │   └── MedicationsTable.kt
+│   │   │               ├── plugins
+│   │   │               │   ├── Compression.kt
+│   │   │               │   ├── Docs.kt
+│   │   │               │   ├── ForwardedHeaders.kt
+│   │   │               │   ├── Koin.kt
+│   │   │               │   ├── LogSanitizer.kt
+│   │   │               │   ├── Monitoring.kt
+│   │   │               │   ├── RateLimit.kt
+│   │   │               │   ├── Routing.kt
+│   │   │               │   ├── Security.kt
+│   │   │               │   ├── SecurityHeaders.kt
+│   │   │               │   ├── Serialization.kt
+│   │   │               │   └── StatusPages.kt
+│   │   │               ├── push
+│   │   │               │   ├── DoseAlertNotifier.kt
+│   │   │               │   ├── PushModule.kt
+│   │   │               │   └── PushSender.kt
+│   │   │               ├── schedules
+│   │   │               │   ├── DaysOfWeek.kt
+│   │   │               │   ├── ExposedScheduleRepository.kt
+│   │   │               │   ├── Schedule.kt
+│   │   │               │   ├── ScheduleDtos.kt
+│   │   │               │   ├── ScheduleRepository.kt
+│   │   │               │   ├── ScheduleRoutes.kt
+│   │   │               │   ├── ScheduleRules.kt
+│   │   │               │   ├── ScheduleService.kt
+│   │   │               │   ├── SchedulesModule.kt
+│   │   │               │   └── SchedulesTable.kt
+│   │   │               ├── stats
+│   │   │               │   ├── Adherence.kt
+│   │   │               │   ├── AdherenceRangeParser.kt
+│   │   │               │   ├── ExposedStatsRepository.kt
+│   │   │               │   ├── StatsDtos.kt
+│   │   │               │   ├── StatsModule.kt
+│   │   │               │   ├── StatsRepository.kt
+│   │   │               │   ├── StatsRoutes.kt
+│   │   │               │   └── StatsService.kt
+│   │   │               ├── users
+│   │   │               │   ├── ExposedUserRepository.kt
+│   │   │               │   ├── User.kt
+│   │   │               │   ├── UserDtos.kt
+│   │   │               │   ├── UserRepository.kt
+│   │   │               │   ├── UserRoutes.kt
+│   │   │               │   ├── UserRules.kt
+│   │   │               │   ├── UserService.kt
+│   │   │               │   ├── UsersModule.kt
+│   │   │               │   └── UsersTable.kt
+│   │   │               └── Application.kt
+│   │   └── resources
+│   │       ├── db
+│   │       │   └── migration
+│   │       │       ├── V1__init.sql
+│   │       │       └── V2__roles_fotos_cuidadores_push.sql
+│   │       ├── openapi
+│   │       │   └── documentation.yaml
+│   │       ├── application.yaml
+│   │       └── logback.xml
+│   └── test
+│       ├── kotlin
+│       │   └── com
+│       │       └── medialarma
+│       │           └── api
+│       │               ├── auth
+│       │               │   ├── AuthRoutesTest.kt
+│       │               │   ├── AuthServiceTest.kt
+│       │               │   ├── cryptPasswordHasherTest.kt
+│       │               │   ├── ExposedRefreshTokenRepositoryTest.kt
+│       │               │   ├── RegisterRequestValidationTest.kt
+│       │               │   └── TokenServiceTest.kt
+│       │               ├── care
+│       │               │   └── CareRulesTest.kt
+│       │               ├── common
+│       │               │   ├── AccountDeletedTokenTest.kt
+│       │               │   ├── CursorCodecTest.kt
+│       │               │   ├── ErrorHandlingTest.kt
+│       │               │   ├── ForwardedHeadersTest.kt
+│       │               │   ├── OpenApiContractTest.kt
+│       │               │   ├── RateLimitTest.kt
+│       │               │   ├── SecurityHeadersTest.kt
+│       │               │   ├── SyncQueryParserTest.kt
+│       │               │   └── ValidationAuditTest.kt
+│       │               ├── config
+│       │               │   ├── AppConfigTest.kt
+│       │               │   └── DatabaseMigrationTest.kt
+│       │               ├── health
+│       │               │   └── HealthRoutesTest.kt
+│       │               ├── intakes
+│       │               │   ├── ExposedIntakeRepositoryTest.kt
+│       │               │   ├── FakeIntakeRepository.kt
+│       │               │   ├── IntakeRoutesTest.kt
+│       │               │   ├── IntakeServiceTest.kt
+│       │               │   └── IntakeValidationTest.kt
+│       │               ├── medications
+│       │               │   ├── ExposedMedicationRepositoryTest.kt
+│       │               │   ├── FakeMedicationRepository.kt
+│       │               │   ├── MedicationRoutesTest.kt
+│       │               │   ├── MedicationServiceTest.kt
+│       │               │   └── MedicationValidationTest.kt
+│       │               ├── plugins
+│       │               │   └── LoggingPrivacyTest.kt
+│       │               ├── schedules
+│       │               │   ├── DaysOfWeekTest.kt
+│       │               │   ├── ExposedScheduleRepositoryTest.kt
+│       │               │   ├── FakeScheduleRepository.kt
+│       │               │   ├── ScheduleRoutesTest.kt
+│       │               │   ├── ScheduleServiceTest.kt
+│       │               │   └── ScheduleValidationTest.kt
+│       │               ├── stats
+│       │               │   ├── AdherenceMathTest.kt
+│       │               │   ├── AdherenceRangeParserTest.kt
+│       │               │   ├── ExposedStatsRepositoryTest.kt
+│       │               │   ├── FakeStatsRepository.kt
+│       │               │   ├── StatsRoutesTest.kt
+│       │               │   └── StatsServiceTest.kt
+│       │               ├── users
+│       │               │   ├── ExposedUserRepositoryTest.kt
+│       │               │   ├── UserRoutesTest.kt
+│       │               │   ├── UserServiceTest.kt
+│       │               │   └── UserValidationTest.kt
+│       │               ├── ApiTestHelpers.kt
+│       │               ├── TestDatabase.kt
+│       │               ├── TestFakes.kt
+│       │               ├── TestPostgres.kt
+│       │               └── TestSupport.kt
+│       └── resources
+├── .dockerignore
+├── .env.example
+├── .gitattributes
+├── .gitignore
+├── body.json
+├── build.gradle.kts
+├── Caddyfile
+├── contexto-proyecto.txt
+├── contexto.txt
+├── docker-compose.dev.yml
+├── docker-compose.yml
+├── Dockerfile
+├── estado-actual.txt
+├── gradle.properties
+├── gradlew
+├── gradlew.bat
+├── README.md
+├── ref.json
+├── reg.json
+├── settings.gradle.kts
+└── ultimo-gradle.txt

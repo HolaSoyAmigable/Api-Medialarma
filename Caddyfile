@@ -5,7 +5,14 @@
 # aunque la API solo se use por HTTPS. Caddy redirige solo el 80 hacia el 443.
 {$DOMAIN} {
 	# Tamano maximo de cuerpo (contrato, seccion 8). Si se supera, Caddy responde 413 sin molestar a la API.
-	request_body {
+	# Excepcion: la foto del medicamento (PUT /api/v1/medications/{id}/photo) puede pesar hasta 2 MB;
+	# la API vuelve a comprobar el limite y que el archivo sea JPEG o PNG.
+	@photo path_regexp ^/api/v1/medications/[^/]+/photo$
+	request_body @photo {
+		max_size 2MB
+	}
+	@notPhoto not path_regexp ^/api/v1/medications/[^/]+/photo$
+	request_body @notPhoto {
 		max_size 64KB
 	}
 

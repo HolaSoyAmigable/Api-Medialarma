@@ -6,6 +6,11 @@ import com.medialarma.api.intakes.IntakesTable
 import com.medialarma.api.medications.MedicationsTable
 import com.medialarma.api.schedules.SchedulesTable
 import com.medialarma.api.users.UsersTable
+import com.medialarma.api.care.CaregiverLinksTable
+import com.medialarma.api.care.LinkCodesTable
+import com.medialarma.api.contact.ContactMessagesTable
+import com.medialarma.api.devices.DevicesTable
+import com.medialarma.api.medications.MedicationPhotosTable
 import org.jetbrains.exposed.v1.core.Table
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
@@ -18,6 +23,8 @@ class DatabaseMigrationTest {
 
     private val tables: List<Table> = listOf(
         UsersTable, RefreshTokensTable, MedicationsTable, SchedulesTable, IntakesTable,
+        // Unidad 4 (migración V2)
+        MedicationPhotosTable, LinkCodesTable, CaregiverLinksTable, DevicesTable, ContactMessagesTable,
     )
 
     @Test

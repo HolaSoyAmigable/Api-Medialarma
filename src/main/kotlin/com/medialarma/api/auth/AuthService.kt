@@ -4,6 +4,7 @@ import com.medialarma.api.common.AppException
 import com.medialarma.api.common.hasNulChar
 import com.medialarma.api.common.nowUtc
 import com.medialarma.api.users.User
+import com.medialarma.api.users.Role
 import com.medialarma.api.users.UserRepository
 import com.medialarma.api.users.UserRules
 import java.time.Clock
@@ -29,7 +30,13 @@ class AuthService(
     private var dummyHash: String? = null
 
     /** Los datos ya deben haber pasado RegisterRequest.validate(). */
-    suspend fun register(email: String, password: String, displayName: String, timezone: String?): AuthResult {
+    suspend fun register(
+        email: String,
+        password: String,
+        displayName: String,
+        timezone: String?,
+        role: Role = Role.PATIENT,
+    ): AuthResult {
         val now = clock.nowUtc()
         val user = User(
             id = UUID.randomUUID(),
@@ -38,6 +45,7 @@ class AuthService(
             timezone = timezone ?: UserRules.DEFAULT_TIMEZONE,
             createdAt = now,
             updatedAt = now,
+            role = role,
         )
         if (!users.create(user, passwordHasher.hash(password))) {
             throw AppException.Conflict("EMAIL_ALREADY_EXISTS", "Ya existe una cuenta con ese correo")

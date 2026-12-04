@@ -31,7 +31,7 @@ import kotlin.test.assertTrue
 
 /**
  * Prueba de contrato (Fase 8): el archivo openapi/documentation.yaml debe describir lo que la API hace de verdad.
- *  (a) el YAML parsea y contiene exactamente los 24 pares método + ruta;
+ *  (a) el YAML parsea y contiene exactamente los 37 pares método + ruta;
  *  (b) cada ruta existe en la aplicación y su requisito de token coincide;
  *  (c) los estados y los códigos de error observados están declarados en el YAML;
  *  (d) los nombres de campo de las respuestas coinciden con los esquemas del YAML.
@@ -47,6 +47,13 @@ class OpenApiContractTest {
         "GET /schedules", "POST /schedules", "GET /schedules/{id}", "PUT /schedules/{id}", "DELETE /schedules/{id}",
         "GET /intakes", "POST /intakes", "GET /intakes/{id}", "PUT /intakes/{id}", "DELETE /intakes/{id}",
         "GET /stats/adherence",
+        // Unidad 4: fotos, vínculo paciente-cuidador, dispositivos para push y contacto.
+        "PUT /medications/{id}/photo", "GET /medications/{id}/photo",
+        "POST /links/code", "GET /links/caregivers", "DELETE /links/caregivers/{id}",
+        "GET /caregiver/patients", "POST /caregiver/patients", "DELETE /caregiver/patients/{id}",
+        "GET /caregiver/patients/{id}/adherence", "GET /caregiver/patients/{id}/intakes",
+        "POST /devices", "DELETE /devices/{token}",
+        "POST /contact",
     )
 
     private val httpMethods = setOf("get", "post", "put", "delete", "patch", "head", "options")
@@ -131,11 +138,11 @@ class OpenApiContractTest {
     // ---------------------------------------------------------------- (a) y (b)
 
     @Test
-    fun `el YAML parsea y declara exactamente los 24 pares metodo y ruta`() {
+    fun `el YAML parsea y declara exactamente los 37 pares metodo y ruta`() {
         assertTrue(doc.node("openapi").yamlScalar.content.startsWith("3.0"))
         assertEquals("/api/v1", doc.node("servers").yamlList[0].yamlMap.node("url").yamlScalar.content)
         assertEquals(expectedOperations, operations.keys)
-        assertEquals(24, operations.size)
+        assertEquals(37, operations.size)
     }
 
     @Test
@@ -143,7 +150,7 @@ class OpenApiContractTest {
         setupApp()
         for ((key, operation) in operations) {
             val (method, template) = key.split(" ", limit = 2)
-            val path = template.replace("{id}", UUID.randomUUID().toString())
+            val path = template.replace("{id}", UUID.randomUUID().toString()).replace("{token}", "token-de-prueba")
 
             val response = client.sendJson(HttpMethod.parse(method), path) // sin token y sin cuerpo
 

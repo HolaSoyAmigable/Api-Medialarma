@@ -193,6 +193,29 @@ docker compose ps
 
 Debes ver `db` y `api` en estado **healthy** y `caddy` en *running* (la API tarda unos 20 a 40 s en pasar a healthy). La primera vez, Flyway crea las tablas.
 
+### 6.4 Avisos push a cuidadores (opcional) **[PC] + [SERVIDOR]**
+
+La API avisa a los cuidadores cuando un paciente **omite u olvida** una toma, con Firebase Cloud Messaging.
+Sin esta configuración todo funciona igual y los avisos solo se anotan en el log (`Push no enviado (sin FIREBASE_CREDENTIALS)`).
+
+1. **[PC]** En la consola de Firebase (el mismo proyecto del `google-services.json` de la app):
+   *Configuración del proyecto → Cuentas de servicio → Generar nueva clave privada*. Se descarga un JSON.
+   **Ese archivo da acceso total al proyecto: nunca lo subas al repositorio ni lo metas en la app.**
+2. **[PC]** Cópialo al servidor:
+   ```powershell
+   ssh -i $key $srv "mkdir -p ~/medialarma/secrets && chmod 700 ~/medialarma/secrets"
+   scp -i $key .\firebase-service-account.json "${srv}:medialarma/secrets/firebase-service-account.json"
+   ```
+3. **[SERVIDOR]** Permisos, variable y volumen:
+   ```bash
+   cd ~/medialarma
+   chmod 600 secrets/firebase-service-account.json
+   echo "FIREBASE_CREDENTIALS=/run/secrets/firebase-service-account.json" >> .env
+   nano docker-compose.yml   # descomenta las 2 lineas de "volumes" del servicio api
+   docker compose up -d
+   docker compose logs api | grep -i firebase   # debe decir "Firebase Cloud Messaging listo"
+   ```
+
 ## 7. Verificar
 
 Desde tu laptop **[PC]**:
@@ -377,8 +400,9 @@ Qué esperar:
 |---|---|
 | `Dockerfile`, `.dockerignore` | Empaquetan el JAR en una imagen con usuario sin privilegios. |
 | `docker-compose.yml` | Base de datos, API y Caddy con límites de memoria, healthchecks y rotación de logs. |
-| `Caddyfile` | HTTPS automático, límite de cuerpo de 64 KB, proxy hacia la API. |
+| `Caddyfile` | HTTPS automático, límite de cuerpo de 64 KB (2 MB para la foto del medicamento), proxy hacia la API. |
 | `.env.example` | Plantilla de variables (el `.env` real nunca se sube). |
+| `secrets/firebase-service-account.json` | (Opcional, solo en el servidor) cuenta de servicio de Firebase para los avisos push. |
 | `scripts/deploy.ps1` | Actualización desde Windows. |
 | `scripts/backup.sh`, `scripts/restore-test.sh` | Respaldo diario y prueba de restauración. |
 | `loadtest/medialarma.js` | Prueba de carga con k6. |

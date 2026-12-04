@@ -13,7 +13,9 @@ fun Route.authRoutes(authService: AuthService) {
         post("/register") {
             val request = call.receive<RegisterRequest>()
             request.validate()
-            val result = authService.register(request.email, request.password, request.displayName, request.timezone)
+            val result = authService.register(
+                request.email, request.password, request.displayName, request.timezone, request.roleOrDefault(),
+            )
             call.respond(HttpStatusCode.Created, result.toResponse())
         }
 

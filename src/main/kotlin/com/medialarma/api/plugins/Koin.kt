@@ -7,6 +7,10 @@ import com.medialarma.api.intakes.intakesModule
 import com.medialarma.api.medications.medicationsModule
 import com.medialarma.api.schedules.schedulesModule
 import com.medialarma.api.stats.statsModule
+import com.medialarma.api.care.careModule
+import com.medialarma.api.contact.contactModule
+import com.medialarma.api.devices.devicesModule
+import com.medialarma.api.push.pushModule
 import com.medialarma.api.users.usersModule
 import io.ktor.server.application.Application
 import io.ktor.server.application.install
@@ -30,6 +34,10 @@ fun Application.configureKoin(appConfig: AppConfig, database: Database) {
             schedulesModule,
             intakesModule,
             statsModule,
+            careModule,
+            devicesModule,
+            contactModule,
+            pushModule,
         )
     }
 }

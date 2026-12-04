@@ -2,6 +2,15 @@ package com.medialarma.api.plugins
 
 import com.medialarma.api.auth.AuthService
 import com.medialarma.api.auth.authRoutes
+import com.medialarma.api.care.CareService
+import com.medialarma.api.care.caregiverRoutes
+import com.medialarma.api.care.linkRoutes
+import com.medialarma.api.contact.ContactService
+import com.medialarma.api.contact.contactRoutes
+import com.medialarma.api.devices.DeviceService
+import com.medialarma.api.devices.deviceRoutes
+import com.medialarma.api.medications.MedicationPhotoService
+import com.medialarma.api.medications.medicationPhotoRoutes
 import com.medialarma.api.health.HealthService
 import com.medialarma.api.health.healthRoutes
 import com.medialarma.api.intakes.IntakeService
@@ -29,6 +38,10 @@ fun Application.configureRouting() {
     val scheduleService by inject<ScheduleService>()
     val intakeService by inject<IntakeService>()
     val statsService by inject<StatsService>()
+    val photoService by inject<MedicationPhotoService>()
+    val careService by inject<CareService>()
+    val deviceService by inject<DeviceService>()
+    val contactService by inject<ContactService>()
 
     routing {
         docsRoutes()
@@ -39,6 +52,10 @@ fun Application.configureRouting() {
                 authRoutes(authService)
             }
 
+            rateLimit(ContactRateLimit) {
+                contactRoutes(contactService)
+            }
+
             authenticate(JWT_AUTH) {
                 rateLimit(ApiRateLimit) {
                     userRoutes(userService)
@@ -46,6 +63,10 @@ fun Application.configureRouting() {
                     scheduleRoutes(scheduleService)
                     intakeRoutes(intakeService)
                     statsRoutes(statsService)
+                    medicationPhotoRoutes(photoService)
+                    linkRoutes(careService)
+                    caregiverRoutes(careService)
+                    deviceRoutes(deviceService)
                 }
             }
         }

@@ -10,4 +10,16 @@ data class User(
     val timezone: String,
     val createdAt: Instant,
     val updatedAt: Instant,
+    val role: Role = Role.PATIENT,
 )
+
+/** PATIENT toma medicamentos; CAREGIVER acompaña a uno o varios pacientes (solo consulta). */
+enum class Role {
+    PATIENT,
+    CAREGIVER;
+
+    companion object {
+        /** Distingue mayúsculas, igual que los estados de las tomas: "patient" no es válido. */
+        fun fromText(raw: String): Role? = entries.firstOrNull { it.name == raw }
+    }
+}
