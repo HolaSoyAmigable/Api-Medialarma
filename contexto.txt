@@ -1,0 +1,413 @@
+﻿===== build.gradle.kts =====
+plugins {
+    alias(libs.plugins.kotlin.jvm)
+    alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.ktor)
+}
+
+group = "com.medialarma"
+version = "0.1.0"
+
+application {
+    mainClass.set("io.ktor.server.netty.EngineMain")
+}
+
+kotlin {
+    jvmToolchain(21)
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    implementation(libs.ktor.server.core)
+    implementation(libs.ktor.server.netty)
+    implementation(libs.ktor.server.config.yaml)
+    implementation(libs.ktor.server.content.negotiation)
+    implementation(libs.ktor.serialization.kotlinx.json)
+    implementation(libs.ktor.server.status.pages)
+    implementation(libs.ktor.server.call.id)
+    implementation(libs.ktor.server.call.logging)
+    implementation(libs.ktor.server.compression)
+    implementation(libs.ktor.server.default.headers)
+    implementation(libs.ktor.server.forwarded.header)
+    implementation(libs.ktor.server.auth)
+    implementation(libs.ktor.server.auth.jwt)
+    implementation(libs.ktor.server.rate.limit)
+    implementation(libs.ktor.server.swagger)
+    implementation(libs.kotlinx.serialization.json)
+    implementation(libs.koin.ktor)
+    implementation(libs.logback.classic)
+
+    implementation(libs.exposed.core)
+    implementation(libs.exposed.jdbc)
+    implementation(libs.exposed.java.time)
+    implementation(libs.hikaricp)
+    implementation(libs.flyway.core)
+    implementation(libs.flyway.postgresql)
+    runtimeOnly(libs.postgresql)
+
+    implementation(libs.bcrypt)
+
+    testImplementation(libs.ktor.server.test.host)
+    testImplementation(libs.kotlin.test)
+    testImplementation(libs.mockk)
+    testImplementation(libs.kaml)
+    testImplementation(platform(libs.junit.bom))
+    testImplementation(libs.junit.jupiter)
+    testRuntimeOnly(libs.junit.platform.launcher)
+    testImplementation(libs.testcontainers.postgresql)
+}
+
+tasks.test {
+    useJUnitPlatform()
+}
+
+
+===== gradle/libs.versions.toml =====
+[versions]
+kotlin = "2.4.0"
+ktor = "3.6.0"
+koin = "4.2.2"
+kotlinx-serialization = "1.11.0"
+logback = "1.5.19"
+junit = "6.1.3"
+exposed = "1.3.1"
+hikari = "7.1.0"
+flyway = "12.6.0"
+postgresql = "42.7.12"
+testcontainers = "2.0.5"
+bcrypt = "0.10.2"
+mockk = "1.14.11"
+kaml = "0.79.0"
+
+[libraries]
+ktor-server-core = { module = "io.ktor:ktor-server-core-jvm", version.ref = "ktor" }
+ktor-server-netty = { module = "io.ktor:ktor-server-netty-jvm", version.ref = "ktor" }
+ktor-server-config-yaml = { module = "io.ktor:ktor-server-config-yaml-jvm", version.ref = "ktor" }
+ktor-server-content-negotiation = { module = "io.ktor:ktor-server-content-negotiation-jvm", version.ref = "ktor" }
+ktor-serialization-kotlinx-json = { module = "io.ktor:ktor-serialization-kotlinx-json-jvm", version.ref = "ktor" }
+ktor-server-status-pages = { module = "io.ktor:ktor-server-status-pages-jvm", version.ref = "ktor" }
+ktor-server-call-id = { module = "io.ktor:ktor-server-call-id-jvm", version.ref = "ktor" }
+ktor-server-call-logging = { module = "io.ktor:ktor-server-call-logging-jvm", version.ref = "ktor" }
+ktor-server-compression = { module = "io.ktor:ktor-server-compression-jvm", version.ref = "ktor" }
+ktor-server-default-headers = { module = "io.ktor:ktor-server-default-headers-jvm", version.ref = "ktor" }
+ktor-server-forwarded-header = { module = "io.ktor:ktor-server-forwarded-header-jvm", version.ref = "ktor" }
+ktor-server-auth = { module = "io.ktor:ktor-server-auth-jvm", version.ref = "ktor" }
+ktor-server-auth-jwt = { module = "io.ktor:ktor-server-auth-jwt-jvm", version.ref = "ktor" }
+ktor-server-rate-limit = { module = "io.ktor:ktor-server-rate-limit-jvm", version.ref = "ktor" }
+ktor-server-swagger = { module = "io.ktor:ktor-server-swagger-jvm", version.ref = "ktor" }
+kaml = { module = "com.charleskorn.kaml:kaml", version.ref = "kaml" }
+ktor-server-test-host = { module = "io.ktor:ktor-server-test-host-jvm", version.ref = "ktor" }
+kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinx-serialization" }
+koin-ktor = { module = "io.insert-koin:koin-ktor", version.ref = "koin" }
+logback-classic = { module = "ch.qos.logback:logback-classic", version.ref = "logback" }
+exposed-core = { module = "org.jetbrains.exposed:exposed-core", version.ref = "exposed" }
+exposed-jdbc = { module = "org.jetbrains.exposed:exposed-jdbc", version.ref = "exposed" }
+exposed-java-time = { module = "org.jetbrains.exposed:exposed-java-time", version.ref = "exposed" }
+hikaricp = { module = "com.zaxxer:HikariCP", version.ref = "hikari" }
+flyway-core = { module = "org.flywaydb:flyway-core", version.ref = "flyway" }
+flyway-postgresql = { module = "org.flywaydb:flyway-database-postgresql", version.ref = "flyway" }
+postgresql = { module = "org.postgresql:postgresql", version.ref = "postgresql" }
+bcrypt = { module = "at.favre.lib:bcrypt", version.ref = "bcrypt" }
+kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotlin" }
+mockk = { module = "io.mockk:mockk", version.ref = "mockk" }
+junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
+junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" }
+junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }
+testcontainers-postgresql = { module = "org.testcontainers:testcontainers-postgresql", version.ref = "testcontainers" }
+
+[plugins]
+kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
+kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
+ktor = { id = "io.ktor.plugin", version.ref = "ktor" }
+
+
+===== src/main/resources/application.yaml =====
+ktor:
+  application:
+    modules:
+      - com.medialarma.api.ApplicationKt.module
+  deployment:
+    port: "$PORT:8080"
+    workerGroupSize: 2
+    callGroupSize: 4
+
+# Valores por defecto SOLO para desarrollo local.
+# En producciÃ³n llegan por variables de entorno (docker-compose / .env).
+medialarma:
+  environment: "$APP_ENV:development"
+  database:
+    url: "$DB_URL:jdbc:postgresql://localhost:5432/medialarma"
+    user: "$DB_USER:medialarma"
+    password: [REDACTADO]
+  jwt:
+    secret: [REDACTADO]
+    issuer: "$JWT_ISSUER:medialarma-api"
+    audience: "$JWT_AUDIENCE:medialarma-app"
+
+===== src/main/kotlin/com/medialarma/api/Application.kt =====
+package com.medialarma.api
+
+import com.medialarma.api.config.DatabaseFactory
+import com.medialarma.api.config.toAppConfig
+import com.medialarma.api.plugins.configureCompression
+import com.medialarma.api.plugins.configureForwardedHeaders
+import com.medialarma.api.plugins.configureKoin
+import com.medialarma.api.plugins.configureMonitoring
+import com.medialarma.api.plugins.configureRateLimit
+import com.medialarma.api.plugins.configureRouting
+import com.medialarma.api.plugins.configureSecurity
+import com.medialarma.api.plugins.configureSecurityHeaders
+import com.medialarma.api.plugins.configureSerialization
+import com.medialarma.api.plugins.configureStatusPages
+import io.ktor.server.application.*
+
+/**
+ * Punto de entrada de la aplicaciÃ³n. Ktor lo localiza a travÃ©s de application.yaml
+ * (ktor.application.modules) y lo ejecuta al arrancar el servidor.
+ */
+fun Application.module() {
+    val appConfig = environment.config.toAppConfig()
+
+    val dataSource = DatabaseFactory.createDataSource(appConfig.database)
+    monitor.subscribe(ApplicationStopped) { dataSource.close() }
+    DatabaseFactory.migrate(dataSource)
+    val database = DatabaseFactory.connect(dataSource)
+
+    configureMonitoring()
+    configureSecurityHeaders()
+    configureForwardedHeaders()
+    configureCompression()
+    configureSerialization()
+    configureStatusPages()
+    configureKoin(appConfig, database)
+    configureSecurity()
+    configureRateLimit()
+    configureRouting()
+}
+
+
+===== src/main/kotlin/com/medialarma/api/config/AppConfig.kt =====
+package com.medialarma.api.config
+
+import io.ktor.server.config.ApplicationConfig
+import java.util.Locale
+
+/**
+ * Valores de desarrollo que trae application.yaml cuando falta una variable de entorno.
+ * Deben coincidir con ese archivo (lo comprueba AppConfigTest) para que el arranque en producciÃ³n los reconozca.
+ */
+object DevDefaults {
+    const val DB_PASSWORD = "medialarma_dev"
+    const val JWT_SECRET = "dev-only-secret-change-me-0123456789abcdef"
+}
+
+/** Entorno en el que corre la API. Se elige con la variable APP_ENV (por defecto, development). */
+enum class AppEnvironment {
+    DEVELOPMENT,
+    PRODUCTION,
+    ;
+
+    companion object {
+        /** Falla ante cualquier otro valor (por ejemplo "prod"): un error de escritura no debe desactivar las protecciones. */
+        fun parse(raw: String): AppEnvironment = when (raw.trim().lowercase(Locale.ROOT)) {
+            "development" -> DEVELOPMENT
+            "production" -> PRODUCTION
+            else -> throw IllegalArgumentException("APP_ENV debe ser development o production (se recibiÃ³ '$raw')")
+        }
+    }
+}
+
+data class DatabaseConfig(
+    val url: String,
+    val user: String,
+    val password: String,
+) {
+    // Evita que la contraseÃ±a aparezca si alguien imprime el objeto por accidente.
+    override fun toString() = "DatabaseConfig(url=$url, user=$user, password=***)"
+}
+
+data class JwtConfig(
+    val secret: String,
+    val issuer: String,
+    val audience: String,
+) {
+    init {
+        require(secret.length >= 32) { "JWT_SECRET debe tener al menos 32 caracteres" }
+    }
+
+    override fun toString() = "JwtConfig(issuer=$issuer, audience=$audience, secret=***)"
+}
+
+data class AppConfig(
+    val database: DatabaseConfig,
+    val jwt: JwtConfig,
+    val environment: AppEnvironment = AppEnvironment.DEVELOPMENT,
+) {
+    init {
+        if (environment == AppEnvironment.PRODUCTION) requireSafeForProduction()
+    }
+
+    /**
+     * En producciÃ³n la API se niega a arrancar si detecta los valores de desarrollo: un olvido en el archivo .env
+     * dejarÃ­a la base protegida con una clave pÃºblica y los tokens firmados con un secreto que estÃ¡ en el repositorio.
+     * Los mensajes nombran la variable, nunca su valor.
+     */
+    private fun requireSafeForProduction() {
+        require(jwt.secret != DevDefaults.JWT_SECRET) {
+            "APP_ENV=production, pero JWT_SECRET trae el valor de desarrollo. Define un secreto propio de 32 caracteres aleatorios o mÃ¡s."
+        }
+        require(database.password != DevDefaults.DB_PASSWORD) {
+            "APP_ENV=production, pero DB_PASSWORD trae el valor de desarrollo. Define una contraseÃ±a propia, larga y aleatoria."
+        }
+        require(database.password.length >= MIN_PRODUCTION_DB_PASSWORD_LENGTH) {
+            "APP_ENV=production, pero DB_PASSWORD tiene menos de $MIN_PRODUCTION_DB_PASSWORD_LENGTH caracteres."
+        }
+    }
+
+    private companion object {
+        const val MIN_PRODUCTION_DB_PASSWORD_LENGTH = 16
+    }
+}
+
+/** Construye la configuraciÃ³n tipada a partir de application.yaml (que a su vez lee variables de entorno). */
+fun ApplicationConfig.toAppConfig(): AppConfig = AppConfig(
+    database = DatabaseConfig(
+        url = property("medialarma.database.url").getString(),
+        user = property("medialarma.database.user").getString(),
+        password = [REDACTADO]
+    ),
+    jwt = JwtConfig(
+        secret = [REDACTADO]
+        issuer = property("medialarma.jwt.issuer").getString(),
+        audience = property("medialarma.jwt.audience").getString(),
+    ),
+    environment = AppEnvironment.parse(propertyOrNull("medialarma.environment")?.getString() ?: "development"),
+)
+
+
+===== src/main/kotlin/com/medialarma/api/config/DatabaseFactory.kt =====
+package com.medialarma.api.config
+
+import com.zaxxer.hikari.HikariConfig
+import com.zaxxer.hikari.HikariDataSource
+import org.flywaydb.core.Flyway
+import org.jetbrains.exposed.v1.jdbc.Database
+import javax.sql.DataSource
+
+object DatabaseFactory {
+
+    fun createDataSource(config: DatabaseConfig): HikariDataSource {
+        val hikari = HikariConfig().apply {
+            jdbcUrl = config.url
+            username = config.user
+            password = [REDACTADO]
+            driverClassName = "org.postgresql.Driver"
+            maximumPoolSize = 6
+            minimumIdle = 1
+            connectionTimeout = 5_000
+            isAutoCommit = false
+            transactionIsolation = "TRANSACTION_READ_COMMITTED"
+            poolName = "medialarma-pool"
+        }
+        return HikariDataSource(hikari)
+    }
+
+    fun migrate(dataSource: DataSource) {
+        Flyway.configure()
+            .dataSource(dataSource)
+            .locations("classpath:db/migration")
+            .load()
+            .migrate()
+    }
+
+    fun connect(dataSource: DataSource): Database = Database.connect(dataSource)
+}
+
+===== src/main/kotlin/com/medialarma/api/plugins/SecurityHeaders.kt =====
+package com.medialarma.api.plugins
+
+import io.ktor.http.HttpHeaders
+import io.ktor.server.application.Application
+import io.ktor.server.application.install
+import io.ktor.server.plugins.defaultheaders.DefaultHeaders
+
+// Ktor no trae una constante para esta cabecera.
+private const val X_CONTENT_TYPE_OPTIONS = "X-Content-Type-Options"
+
+/**
+ * Cabeceras de seguridad de toda respuesta (secciÃ³n 6.8 del contrato); X-Request-Id ya la agrega CallId.
+ *
+ * DefaultHeaders es el plugin de Ktor que aÃ±ade cabeceras fijas a cada respuesta: las que se declaran aquÃ­
+ * y, ademÃ¡s, Date y Server. ActÃºa al responder, asÃ­ que tambiÃ©n cubre los errores (400, 401, 404, 415, 429,
+ * 500) y las respuestas sin cuerpo (204). Si una ruta ya puso una de estas cabeceras, no la pisa.
+ */
+fun Application.configureSecurityHeaders() {
+    install(DefaultHeaders) {
+        // Los datos de medicaciÃ³n son privados: ni el navegador ni un proxy deben guardar copias.
+        header(HttpHeaders.CacheControl, "no-store")
+        // El cliente debe respetar el Content-Type declarado y no intentar adivinar el tipo del contenido.
+        header(X_CONTENT_TYPE_OPTIONS, "nosniff")
+    }
+}
+
+
+===== src/main/kotlin/com/medialarma/api/plugins/ForwardedHeaders.kt =====
+package com.medialarma.api.plugins
+
+import io.ktor.server.application.Application
+import io.ktor.server.application.install
+import io.ktor.server.plugins.forwardedheaders.XForwardedHeaders
+
+/**
+ * DetrÃ¡s de Caddy, toda peticiÃ³n llega a la API desde la IP del proxy. XForwardedHeaders es el plugin de Ktor
+ * que lee X-Forwarded-For y hace que call.request.origin.remoteAddress devuelva la IP real del cliente; sin Ã©l,
+ * el lÃ­mite de 10 peticiones por minuto de las rutas de autenticaciÃ³n serÃ­a uno solo ...
+ * Debe instalarse antes de RateLimit, que es quien usa esa direcciÃ³n como clave.
+ *
+ * Supuesto de confianza: el puerto de la API no se publica fuera de la red de Docker y Caddy es el Ãºnico que le
+ * habla. Caddy sobrescribe el X-Forwarded-For que mande un cliente que no sea un proxy de confianza (comportamiento
+ * por defecto desde Caddy 2.5; no se debe configurar trusted_proxies), asÃ­ que la API recibe un solo valor.
+ *
+ * useLastProxy toma el Ãºltimo valor de la lista, que es el que aÃ±adiÃ³ el proxy mÃ¡s cercano (Caddy). El valor
+ * por defecto de Ktor, useFirstProxy, toma el primero, que es justo el que un cliente podrÃ­a falsear.
+ */
+fun Application.configureForwardedHeaders() {
+    install(XForwardedHeaders) {
+        useLastProxy()
+    }
+}
+
+
+===== src/main/kotlin/com/medialarma/api/plugins/RateLimit.kt =====
+package com.medialarma.api.plugins
+
+import io.ktor.server.application.Application
+import io.ktor.server.application.install
+import io.ktor.server.auth.jwt.JWTPrincipal
+import io.ktor.server.auth.principal
+import io.ktor.server.plugins.origin
+import io.ktor.server.plugins.ratelimit.RateLimit
+import io.ktor.server.plugins.ratelimit.RateLimitName
+import kotlin.time.Duration.Companion.seconds
+
+val AuthRateLimit = RateLimitName("auth")
+val ApiRateLimit = RateLimitName("api")
+
+fun Application.configureRateLimit() {
+    install(RateLimit) {
+        // /auth/*: 10 peticiones por minuto por IP.
+        register(AuthRateLimit) {
+            rateLimiter(limit = 10, refillPeriod = 60.seconds)
+            requestKey { call -> call.request.origin.remoteAddress }
+        }
+        // Resto de la API: 120 por minuto por usuario (el id sale del token ya verificado).
+        register(ApiRateLimit) {
+            rateLimiter(limit = 120, refillPeriod = 60.seconds)
+            requestKey { call -> call.principal<JWTPrincipal>()?.subject ?: call.request.origin.remoteAddress }
+        }
+    }
+}
+

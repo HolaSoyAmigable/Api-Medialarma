@@ -1,0 +1,55 @@
+package com.medialarma.api.auth
+
+import com.medialarma.api.common.validateFields
+import com.medialarma.api.users.UserResponse
+import com.medialarma.api.users.UserRules
+import kotlinx.serialization.Serializable
+
+// Los toString() ocultan contraseñas y tokens: un data class los imprimiría completos si alguien lo registrara.
+
+@Serializable
+data class RegisterRequest(
+    val email: String = "",
+    val password: String = "",
+    val displayName: String = "",
+    val timezone: String? = null,
+) {
+    override fun toString() = "RegisterRequest(email=$email)"
+}
+
+@Serializable
+data class LoginRequest(
+    val email: String = "",
+    val password: String = "",
+) {
+    override fun toString() = "LoginRequest(email=$email)"
+}
+
+@Serializable
+data class RefreshRequest(val refreshToken: String = "") {
+    override fun toString() = "RefreshRequest()"
+}
+
+// Sin valores por defecto: con la configuración actual de JSON, un campo con valor por defecto no se envía.
+@Serializable
+data class TokensResponse(
+    val accessToken: String,
+    val refreshToken: String,
+    val tokenType: String,
+    val expiresIn: Int,
+) {
+    override fun toString() = "TokensResponse(expiresIn=$expiresIn)"
+}
+
+@Serializable
+data class AuthResponse(
+    val user: UserResponse,
+    val tokens: TokensResponse,
+)
+
+fun RegisterRequest.validate() = validateFields {
+    field("email", UserRules.emailIssue(UserRules.normalizeEmail(email)))
+    field("password", UserRules.passwordIssue(password))
+    field("displayName", UserRules.displayNameIssue(UserRules.normalizeDisplayName(displayName)))
+    timezone?.let { field("timezone", UserRules.timezoneIssue(it)) }
+}

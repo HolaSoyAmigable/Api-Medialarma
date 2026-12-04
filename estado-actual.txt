@@ -1,0 +1,41 @@
+﻿ESTADO ACTUAL - API REST MEDIALARMA
+Fecha de corte: 4 de noviembre de 2026
+
+1. VERSIONES
+- Kotlin 2.4.0, Ktor 3.6.0 (Netty), JDK 21
+- Exposed 1.3.1, Koin 4.2.2, Flyway 12.6.0, HikariCP 7.1.0
+- PostgreSQL 16 (imagen postgres:16-alpine)
+
+2. ESTADO DEL CÓDIGO
+- Fases 1 a 8 completas y verificadas (suite de tests y prueba manual).
+- Fase 8A: plugin DefaultHeaders (Cache-Control: no-store, X-Content-Type-Options: nosniff).
+- Fase 8B: plugin XForwardedHeaders con useLastProxy(), instalado antes de RateLimit.
+- Fase 9 (despliegue): PENDIENTE.
+
+3. PRUEBA MANUAL LOCAL (aprobada)
+- /api/v1/health 200 con cabeceras; registro 201; ruta protegida 401;
+  /docs 200; límite por IP: diez 401 y un 429; otra IP 401.
+- Observación: /auth/* también devuelve X-RateLimit-*, no documentado en 6.8.
+
+4. VARIABLES DE ENTORNO (sección 10.5 del contrato)
+DB_URL, DB_USER, DB_PASSWORD, JWT_SECRET, JWT_ISSUER, JWT_AUDIENCE, JAVA_OPTS.
+Verificar contra application.yaml incluido en contexto.txt.
+
+5. INFRAESTRUCTURA
+- Proveedor: AWS Learner Lab (cuenta de estudiante).
+- Región: us-east-1 (Norte de Virginia).
+- Instancia: t3.small (2 GB). Ubuntu Server 24.04 LTS, volumen gp3 de 20 GB cifrado.
+- Orquestación: Docker Compose (db, api, caddy). Caddy con HTTPS automático.
+- Dominio: PENDIENTE (se creará en DuckDNS apuntando a la IP de la instancia).
+- IP elástica: PENDIENTE de confirmar en el lab.
+- Acceso SSH: .pem del key pair y IP pública del administrador (para el puerto 22).
+
+6. FUERA DE ALCANCE
+- Sin Kubernetes, ECS, RDS, notificaciones push ni cambios de código.
+
+7. PENDIENTES
+[ ] Dominio DuckDNS creado y apuntando a la IP.
+[ ] Confirmar IP elástica en el lab.
+[ ] Confirmar créditos restantes y si la IP cambia al detener la instancia.
+[ ] Presupuesto con alerta en AWS.
+[ ] Borrar contenedor pg-verif y el usuario de prueba local.

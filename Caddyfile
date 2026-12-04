@@ -1,0 +1,16 @@
+# {$DOMAIN} sale de la variable DOMAIN del archivo .env (por ejemplo midominio.duckdns.org).
+# Con DOMAIN=localhost, Caddy usa un certificado interno propio: sirve para la prueba local.
+#
+# Let's Encrypt valida el dominio llegando por el puerto 80, por eso el 80 debe estar abierto
+# aunque la API solo se use por HTTPS. Caddy redirige solo el 80 hacia el 443.
+{$DOMAIN} {
+	# Tamano maximo de cuerpo (contrato, seccion 8). Si se supera, Caddy responde 413 sin molestar a la API.
+	request_body {
+		max_size 64KB
+	}
+
+	# Sin "encode": la API ya comprime con gzip y no se debe comprimir dos veces.
+	# Caddy agrega X-Forwarded-For con la IP real del cliente y descarta el que mande el cliente
+	# (no hay trusted_proxies configurado), que es lo que la API supone en ForwardedHeaders.kt.
+	reverse_proxy api:8080
+}

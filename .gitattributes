@@ -1,0 +1,4 @@
+# Los scripts del servidor deben tener saltos de linea LF para que funcionen en Linux.
+*.sh text eol=lf
+Caddyfile text eol=lf
+Dockerfile text eol=lf

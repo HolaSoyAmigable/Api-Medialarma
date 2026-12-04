@@ -1,0 +1,3 @@
+# Se ignora todo salvo el JAR: asi el contexto de build es pequeno y nunca incluye .env ni respaldos.
+*
+!build/libs/*-all.jar

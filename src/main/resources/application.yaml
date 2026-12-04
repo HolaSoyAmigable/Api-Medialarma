@@ -1,0 +1,21 @@
+ktor:
+  application:
+    modules:
+      - com.medialarma.api.ApplicationKt.module
+  deployment:
+    port: "$PORT:8080"
+    workerGroupSize: 2
+    callGroupSize: 4
+
+# Valores por defecto SOLO para desarrollo local.
+# En producción llegan por variables de entorno (docker-compose / .env).
+medialarma:
+  environment: "$APP_ENV:development"
+  database:
+    url: "$DB_URL:jdbc:postgresql://localhost:5432/medialarma"
+    user: "$DB_USER:medialarma"
+    password: "$DB_PASSWORD:medialarma_dev"
+  jwt:
+    secret: "$JWT_SECRET:dev-only-secret-change-me-0123456789abcdef"
+    issuer: "$JWT_ISSUER:medialarma-api"
+    audience: "$JWT_AUDIENCE:medialarma-app"

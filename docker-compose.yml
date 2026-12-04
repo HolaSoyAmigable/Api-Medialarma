@@ -1,0 +1,82 @@
+# Compose de produccion (el de desarrollo es docker-compose.dev.yml y no se toca).
+# Las variables ${...} salen del archivo .env que esta junto a este archivo.
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: medialarma
+      POSTGRES_USER: medialarma
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Falta DB_PASSWORD en el archivo .env}
+    command: >
+      postgres -c shared_buffers=128MB -c max_connections=30
+               -c work_mem=4MB -c effective_cache_size=384MB
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U medialarma -d medialarma"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    mem_limit: 384m
+    security_opt:
+      - no-new-privileges:true
+    logging: *default-logging
+
+  api:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      # APP_ENV=production activa el rechazo de secretos de desarrollo (AppConfig.kt). No se lee del .env a proposito:
+      # un olvido en ese archivo no debe desactivar la proteccion.
+      APP_ENV: production
+      DB_URL: jdbc:postgresql://db:5432/medialarma
+      DB_USER: medialarma
+      DB_PASSWORD: ${DB_PASSWORD:?Falta DB_PASSWORD en el archivo .env}
+      JWT_SECRET: ${JWT_SECRET:?Falta JWT_SECRET en el archivo .env}
+      JWT_ISSUER: medialarma-api
+      JWT_AUDIENCE: medialarma-app
+    # El contrato decia 512m. Heap 320m + metaspace hasta 128m + hilos y buffers de Netty dejan poco margen;
+    # 640m evita que Docker mate el contenedor por memoria. Se confirma con "docker stats".
+    mem_limit: 640m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    logging: *default-logging
+    # Sin "ports": la API solo es alcanzable desde la red interna de Compose (Caddy).
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      DOMAIN: ${DOMAIN:?Falta DOMAIN en el archivo .env}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    mem_limit: 64m
+    security_opt:
+      - no-new-privileges:true
+    logging: *default-logging
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:

@@ -1,0 +1,859 @@
+openapi: 3.0.3
+info:
+  title: API REST de MediAlarma
+  version: "1.0"
+  description: |
+    Servicio de respaldo y sincronización para una aplicación Android de control de medicamentos y recordatorios.
+    La API **no envía notificaciones**: los recordatorios los programa la app en el dispositivo.
+
+    ## Convenciones
+    - Todas las rutas cuelgan de `/api/v1`. Los cuerpos son JSON (`Content-Type: application/json`); los campos desconocidos se ignoran.
+    - Nivel 2 del modelo de Richardson. No se usa PATCH: `PUT` reemplaza los campos modificables de un recurso existente.
+    - Los identificadores de medicamentos, horarios y tomas los genera la **app** (UUID v4). Un `POST` repetido con el mismo id del mismo usuario devuelve el recurso ya guardado con `200` en lugar de duplicarlo, así que reintentar es seguro.
+    - Un recurso que no existe **o es de otro usuario** responde `404` igual. Un `{id}` de la ruta que no es un UUID también responde `404 NOT_FOUND`.
+    - Instantes: ISO 8601 en UTC con sufijo `Z` (por ejemplo `2026-10-30T14:05:12Z`). Se aceptan años 0001 a 9999 y se truncan a milisegundos. Fechas: `yyyy-MM-dd` con año de cuatro dígitos.
+    - Los textos no pueden contener el carácter nulo (U+0000).
+    - Los mensajes de error visibles están en español y llevan acentos.
+
+    ## Errores
+    Todo error usa el formato `{"error": {"code", "message", "details?", "requestId"}}`. `details` solo aparece en `VALIDATION_ERROR`. `requestId` coincide con la cabecera `X-Request-Id`.
+    - JSON no interpretable (sintaxis o tipos incorrectos) → `400 MALFORMED_REQUEST`. Campos ausentes o inválidos → `400 VALIDATION_ERROR` con `details`.
+    - `Content-Type` distinto de JSON → `415 UNSUPPORTED_MEDIA_TYPE`.
+    - Un error inesperado responde `500 INTERNAL_ERROR` sin detalles internos (no se documenta operación por operación).
+    La lista completa de códigos con su estado HTTP está en la extensión `x-errorCodes` de este documento.
+
+    ## Límite de peticiones
+    `/auth/*`: 10 por minuto por IP. Resto de rutas autenticadas: 120 por minuto por usuario. Las respuestas permitidas traen `X-RateLimit-Limit`, `X-RateLimit-Remaining` y `X-RateLimit-Reset`; al superar el límite se responde `429 RATE_LIMITED` con la cabecera `Retry-After` (segundos).
+
+    ## Sincronización
+    Los listados (`/medications`, `/schedules`, `/intakes`) comparten paginación por cursor y sincronización incremental (`limit`, `cursor`, `updatedSince`, `includeDeleted`), siempre ordenados por `(updatedAt, id)`. La app debe pedir `updatedSince` igual a su última sincronización menos 5 segundos y seguir `nextCursor` hasta que sea `null`.
+servers:
+  - url: /api/v1
+    description: Prefijo de todas las rutas (esta documentación se sirve en /docs, fuera del prefijo).
+security:
+  - bearerAuth: []
+tags:
+  - name: Salud
+  - name: Autenticación
+  - name: Usuario
+  - name: Medicamentos
+  - name: Horarios
+  - name: Tomas
+  - name: Estadísticas
+x-errorCodes:
+  MALFORMED_REQUEST: 400
+  VALIDATION_ERROR: 400
+  INVALID_REFERENCE: 400
+  UNAUTHORIZED: 401
+  TOKEN_EXPIRED: 401
+  INVALID_CREDENTIALS: 401
+  INVALID_REFRESH_TOKEN: 401
+  NOT_FOUND: 404
+  EMAIL_ALREADY_EXISTS: 409
+  ID_ALREADY_EXISTS: 409
+  DUPLICATE_INTAKE: 409
+  QUOTA_EXCEEDED: 409
+  UNSUPPORTED_MEDIA_TYPE: 415
+  RATE_LIMITED: 429
+  INTERNAL_ERROR: 500
+paths:
+  /health:
+    get:
+      tags: [Salud]
+      summary: Estado del servicio y de la base de datos
+      description: Ejecuta una consulta trivial a la base. Lo usan los chequeos de Docker y el monitoreo.
+      operationId: getHealth
+      security: []
+      responses:
+        '200':
+          description: El servicio y la base responden.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Health' }
+              example: { status: ok }
+        '503':
+          description: La base de datos no responde.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Health' }
+              example: { status: unavailable }
+  /auth/register:
+    post:
+      tags: [Autenticación]
+      summary: Crea la cuenta y abre sesión
+      description: Devuelve el usuario y los tokens para que la app no tenga que hacer un login adicional. El correo se normaliza a minúsculas.
+      operationId: register
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegisterRequest' }
+            example:
+              email: oscar@example.com
+              password: UnaClaveSegura123
+              displayName: Oscar
+              timezone: America/Mexico_City
+      responses:
+        '201':
+          description: Cuenta creada.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '409':
+          description: Ya existe una cuenta con ese correo (`EMAIL_ALREADY_EXISTS`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /auth/login:
+    post:
+      tags: [Autenticación]
+      summary: Inicia sesión
+      description: Ante cualquier fallo responde `401 INVALID_CREDENTIALS` con el mismo mensaje, sin revelar si el correo existe.
+      operationId: login
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginRequest' }
+            example:
+              email: oscar@example.com
+              password: UnaClaveSegura123
+      responses:
+        '200':
+          description: Sesión abierta.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401':
+          description: Correo o contraseña incorrectos (`INVALID_CREDENTIALS`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /auth/refresh:
+    post:
+      tags: [Autenticación]
+      summary: Rota los tokens
+      description: |
+        Emite un nuevo par de tokens e invalida el anterior (rotación). Si se presenta un refresh token que ya había sido usado,
+        se interpreta como posible robo: se revocan todos los tokens del usuario y se responde `401 INVALID_REFRESH_TOKEN`.
+      operationId: refresh
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RefreshRequest' }
+      responses:
+        '200':
+          description: Nuevo par de tokens.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Tokens' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401':
+          description: El refresh token no existe, expiró o fue revocado (`INVALID_REFRESH_TOKEN`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /auth/logout:
+    post:
+      tags: [Autenticación]
+      summary: Revoca el refresh token
+      description: Siempre responde 204, incluso si el token no existe (idempotente). No exige access token porque este puede haber expirado.
+      operationId: logout
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RefreshRequest' }
+      responses:
+        '204':
+          description: Sesión cerrada.
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /users/me:
+    get:
+      tags: [Usuario]
+      summary: Consulta el perfil
+      operationId: getMe
+      responses:
+        '200':
+          description: Perfil del usuario autenticado.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+    put:
+      tags: [Usuario]
+      summary: Actualiza nombre y zona horaria
+      description: El correo no se puede cambiar en esta versión.
+      operationId: updateMe
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateProfileRequest' }
+            example: { displayName: Oscar, timezone: America/Mexico_City }
+      responses:
+        '200':
+          description: Perfil actualizado.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+    delete:
+      tags: [Usuario]
+      summary: Elimina la cuenta y todos sus datos
+      description: Borrado físico en cascada de medicamentos, horarios, tomas y tokens. La app debe pedir confirmación antes de invocarlo.
+      operationId: deleteMe
+      responses:
+        '204':
+          description: Cuenta eliminada.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /medications:
+    get:
+      tags: [Medicamentos]
+      summary: Lista o sincroniza medicamentos
+      operationId: listMedications
+      parameters:
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
+        - { $ref: '#/components/parameters/UpdatedSince' }
+        - { $ref: '#/components/parameters/IncludeDeleted' }
+      responses:
+        '200':
+          description: Página de medicamentos.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MedicationPage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+    post:
+      tags: [Medicamentos]
+      summary: Crea un medicamento
+      description: El `id` es obligatorio y lo genera la app. Si ya existe un medicamento con ese id del mismo usuario, se devuelve el almacenado con 200. Cuota por usuario - 200 medicamentos (`QUOTA_EXCEEDED`).
+      operationId: createMedication
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MedicationRequest' }
+            example:
+              id: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+              name: Paracetamol
+              dosage: 500 mg
+              notes: Tomar después de comer
+              startDate: "2026-10-30"
+              endDate: null
+              active: true
+      responses:
+        '200':
+          description: El id ya existía para este usuario; se devuelve el medicamento almacenado.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Medication' }
+        '201':
+          description: Medicamento creado.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Medication' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409':
+          description: El id pertenece a otro usuario (`ID_ALREADY_EXISTS`) o se superó la cuota (`QUOTA_EXCEEDED`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /medications/{id}:
+    get:
+      tags: [Medicamentos]
+      summary: Consulta un medicamento
+      operationId: getMedication
+      parameters:
+        - { $ref: '#/components/parameters/IdPath' }
+      responses:
+        '200':
+          description: El medicamento.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Medication' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+    put:
+      tags: [Medicamentos]
+      summary: Modifica un medicamento
+      description: Reemplaza name, dosage, notes, startDate, endDate y active. El `id` del cuerpo es opcional y, si viene, debe coincidir con el de la ruta.
+      operationId: updateMedication
+      parameters:
+        - { $ref: '#/components/parameters/IdPath' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MedicationRequest' }
+      responses:
+        '200':
+          description: Medicamento actualizado.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Medication' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+    delete:
+      tags: [Medicamentos]
+      summary: Elimina (borrado lógico) un medicamento y sus horarios
+      description: Marca como borrados el medicamento y sus horarios en la misma transacción. **Las tomas se conservan** para no perder el historial. Repetirlo sobre un medicamento ya borrado devuelve 204.
+      operationId: deleteMedication
+      parameters:
+        - { $ref: '#/components/parameters/IdPath' }
+      responses:
+        '204':
+          description: Medicamento eliminado.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /schedules:
+    get:
+      tags: [Horarios]
+      summary: Lista o sincroniza horarios
+      operationId: listSchedules
+      parameters:
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
+        - { $ref: '#/components/parameters/UpdatedSince' }
+        - { $ref: '#/components/parameters/IncludeDeleted' }
+        - name: medicationId
+          in: query
+          description: Solo horarios de este medicamento. Si no es un UUID, responde `VALIDATION_ERROR`.
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Página de horarios.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SchedulePage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+    post:
+      tags: [Horarios]
+      summary: Crea un horario
+      description: |
+        Un tratamiento «cada 8 horas» se representa con tres horarios (por ejemplo 06:00, 14:00 y 22:00); la app los genera.
+        Un medicamento inexistente, ajeno o borrado responde `400 INVALID_REFERENCE`. Cuota - 12 horarios por medicamento (`QUOTA_EXCEEDED`).
+      operationId: createSchedule
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ScheduleRequest' }
+            example:
+              id: 1f0d8c52-93a4-4b7e-a1c6-5d2e9b8f7a30
+              medicationId: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+              timeOfDay: "08:00"
+              daysOfWeek: [1, 2, 3, 4, 5]
+      responses:
+        '200':
+          description: El id ya existía para este usuario; se devuelve el horario almacenado.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Schedule' }
+        '201':
+          description: Horario creado.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Schedule' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409':
+          description: El id pertenece a otro usuario (`ID_ALREADY_EXISTS`) o se superó la cuota (`QUOTA_EXCEEDED`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /schedules/{id}:
+    get:
+      tags: [Horarios]
+      summary: Consulta un horario
+      operationId: getSchedule
+      parameters:
+        - { $ref: '#/components/parameters/IdPath' }
+      responses:
+        '200':
+          description: El horario.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Schedule' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+    put:
+      tags: [Horarios]
+      summary: Modifica un horario
+      description: Cambia `timeOfDay` y `daysOfWeek`. No cambia `medicationId`; si viene distinto del guardado, responde `400 VALIDATION_ERROR` en ese campo.
+      operationId: updateSchedule
+      parameters:
+        - { $ref: '#/components/parameters/IdPath' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ScheduleRequest' }
+      responses:
+        '200':
+          description: Horario actualizado.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Schedule' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+    delete:
+      tags: [Horarios]
+      summary: Elimina (borrado lógico) un horario
+      operationId: deleteSchedule
+      parameters:
+        - { $ref: '#/components/parameters/IdPath' }
+      responses:
+        '204':
+          description: Horario eliminado.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /intakes:
+    get:
+      tags: [Tomas]
+      summary: Lista o sincroniza tomas
+      description: Los filtros `from` y `to` actúan sobre `scheduledAt` (`from` inclusivo, `to` exclusivo). No se valida que `from` sea menor que `to`. Un filtro inválido responde `VALIDATION_ERROR`.
+      operationId: listIntakes
+      parameters:
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
+        - { $ref: '#/components/parameters/UpdatedSince' }
+        - { $ref: '#/components/parameters/IncludeDeleted' }
+        - name: medicationId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/IntakeStatus' }
+        - name: from
+          in: query
+          schema: { type: string, format: date-time }
+        - name: to
+          in: query
+          schema: { type: string, format: date-time }
+      responses:
+        '200':
+          description: Página de tomas.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IntakePage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+    post:
+      tags: [Tomas]
+      summary: Registra una toma
+      description: |
+        `takenAt` es obligatorio si el estado es `TAKEN` y debe ser `null` en los demás casos. `scheduleId` es opcional; si viene, debe ser un horario del usuario
+        y del mismo medicamento (si no, `400 INVALID_REFERENCE`). Un medicamento inexistente, ajeno o borrado también responde `INVALID_REFERENCE`.
+        Si ya hay otra toma no borrada del mismo medicamento y `scheduledAt`, responde `409 DUPLICATE_INTAKE`.
+      operationId: createIntake
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/IntakeRequest' }
+            example:
+              id: e2a4c6b8-1d3f-4a5b-9c7e-0f1a2b3c4d5e
+              medicationId: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+              scheduleId: 1f0d8c52-93a4-4b7e-a1c6-5d2e9b8f7a30
+              scheduledAt: "2026-10-30T14:00:00Z"
+              status: TAKEN
+              takenAt: "2026-10-30T14:05:12Z"
+      responses:
+        '200':
+          description: El id ya existía para este usuario; se devuelve la toma almacenada.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Intake' }
+        '201':
+          description: Toma registrada.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Intake' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409':
+          description: Toma duplicada (`DUPLICATE_INTAKE`) o el id pertenece a otro usuario (`ID_ALREADY_EXISTS`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /intakes/{id}:
+    get:
+      tags: [Tomas]
+      summary: Consulta una toma
+      operationId: getIntake
+      parameters:
+        - { $ref: '#/components/parameters/IdPath' }
+      responses:
+        '200':
+          description: La toma.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Intake' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+    put:
+      tags: [Tomas]
+      summary: Modifica una toma
+      description: Solo modifica `status` y `takenAt`. `medicationId`, `scheduleId` y `scheduledAt`, si vienen, deben coincidir con lo guardado (si no, `400 VALIDATION_ERROR` en ese campo).
+      operationId: updateIntake
+      parameters:
+        - { $ref: '#/components/parameters/IdPath' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/IntakeRequest' }
+      responses:
+        '200':
+          description: Toma actualizada.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Intake' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+    delete:
+      tags: [Tomas]
+      summary: Elimina (borrado lógico) una toma
+      operationId: deleteIntake
+      parameters:
+        - { $ref: '#/components/parameters/IdPath' }
+      responses:
+        '204':
+          description: Toma eliminada.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /stats/adherence:
+    get:
+      tags: [Estadísticas]
+      summary: Adherencia en un rango de fechas
+      description: |
+        `adherencePercent` = tomadas ÷ total × 100, redondeado a un decimal; es `null` si el total es 0. No se cuentan tomas borradas.
+        `to` debe ser posterior a `from` (si no, `VALIDATION_ERROR` en `to`) y el rango no puede superar 366 días exactos.
+        `byMedication` va ordenado por nombre (sin distinguir mayúsculas) y por id si empatan, e incluye medicamentos ya borrados (el historial se conserva).
+      operationId: getAdherence
+      parameters:
+        - name: from
+          in: query
+          required: true
+          schema: { type: string, format: date-time }
+          example: "2026-10-01T00:00:00Z"
+        - name: to
+          in: query
+          required: true
+          schema: { type: string, format: date-time }
+          example: "2026-11-01T00:00:00Z"
+      responses:
+        '200':
+          description: Estadísticas del rango.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdherenceReport' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Access token (JWT, vigencia de 15 minutos) obtenido en `/auth/register`, `/auth/login` o `/auth/refresh`.
+  parameters:
+    IdPath:
+      name: id
+      in: path
+      required: true
+      description: UUID del recurso. Si no es un UUID válido, responde `404 NOT_FOUND`.
+      schema: { type: string, format: uuid }
+    Limit:
+      name: limit
+      in: query
+      description: Registros por página, de 1 a 100.
+      schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+    Cursor:
+      name: cursor
+      in: query
+      description: Texto opaco devuelto en `nextCursor`. La app no debe interpretarlo.
+      schema: { type: string }
+    UpdatedSince:
+      name: updatedSince
+      in: query
+      description: Solo registros con `updatedAt` mayor o igual a este instante.
+      schema: { type: string, format: date-time }
+    IncludeDeleted:
+      name: includeDeleted
+      in: query
+      description: Si es `true`, incluye registros borrados (con `deletedAt`).
+      schema: { type: boolean, default: false }
+  responses:
+    BadRequest:
+      description: JSON no interpretable (`MALFORMED_REQUEST`), campos inválidos (`VALIDATION_ERROR`, con `details`) o referencia inválida (`INVALID_REFERENCE`).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          example:
+            error:
+              code: VALIDATION_ERROR
+              message: Datos inválidos
+              details:
+                - { field: name, issue: Debe tener entre 1 y 100 caracteres }
+              requestId: b7e2c1d4-5a6f-4c1b-9f3e-2d8a7c6b5e41
+    Unauthorized:
+      description: Token ausente o inválido (`UNAUTHORIZED`) o expirado (`TOKEN_EXPIRED`; la app debe renovarlo con `/auth/refresh`).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    NotFound:
+      description: El recurso no existe o pertenece a otro usuario (`NOT_FOUND`).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    UnsupportedMediaType:
+      description: El `Content-Type` no es JSON (`UNSUPPORTED_MEDIA_TYPE`).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    RateLimited:
+      description: Se superó el límite de peticiones (`RATE_LIMITED`).
+      headers:
+        Retry-After:
+          description: Segundos que hay que esperar antes de reintentar.
+          schema: { type: integer }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+  schemas:
+    Health:
+      type: object
+      properties:
+        status: { type: string, enum: [ok, unavailable] }
+    FieldIssue:
+      type: object
+      properties:
+        field: { type: string }
+        issue: { type: string }
+    ErrorBody:
+      type: object
+      properties:
+        code: { type: string, description: 'Ver la extensión x-errorCodes de este documento.' }
+        message: { type: string }
+        details:
+          type: array
+          description: Solo aparece en `VALIDATION_ERROR`.
+          items: { $ref: '#/components/schemas/FieldIssue' }
+        requestId: { type: string, description: Coincide con la cabecera X-Request-Id. }
+    ErrorResponse:
+      type: object
+      properties:
+        error: { $ref: '#/components/schemas/ErrorBody' }
+    RegisterRequest:
+      type: object
+      required: [email, password, displayName]
+      properties:
+        email: { type: string, format: email, maxLength: 254 }
+        password: { type: string, description: De 8 a 72 bytes en UTF-8., writeOnly: true }
+        displayName: { type: string, minLength: 1, maxLength: 60 }
+        timezone: { type: string, description: Identificador IANA. Por defecto America/Mexico_City., example: America/Mexico_City }
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string, writeOnly: true }
+    RefreshRequest:
+      type: object
+      required: [refreshToken]
+      properties:
+        refreshToken: { type: string }
+    UpdateProfileRequest:
+      type: object
+      required: [displayName, timezone]
+      properties:
+        displayName: { type: string, minLength: 1, maxLength: 60 }
+        timezone: { type: string }
+    User:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string }
+        displayName: { type: string }
+        timezone: { type: string }
+        createdAt: { type: string, format: date-time }
+    Tokens:
+      type: object
+      properties:
+        accessToken: { type: string }
+        refreshToken: { type: string, description: 'Valor aleatorio de 256 bits, vigencia de 30 días; sirve una sola vez.' }
+        tokenType: { type: string, example: Bearer }
+        expiresIn: { type: integer, description: Segundos de vigencia del access token., example: 900 }
+    AuthResponse:
+      type: object
+      properties:
+        user: { $ref: '#/components/schemas/User' }
+        tokens: { $ref: '#/components/schemas/Tokens' }
+    MedicationRequest:
+      type: object
+      required: [name, dosage, startDate]
+      properties:
+        id: { type: string, format: uuid, description: Obligatorio en POST. En PUT es opcional y debe coincidir con el de la ruta. }
+        name: { type: string, minLength: 1, maxLength: 100 }
+        dosage: { type: string, minLength: 1, maxLength: 50 }
+        notes: { type: string, nullable: true, maxLength: 500 }
+        startDate: { type: string, format: date }
+        endDate: { type: string, format: date, nullable: true, description: No puede ser anterior a startDate. }
+        active: { type: boolean, default: true }
+    Medication:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        dosage: { type: string }
+        notes: { type: string, nullable: true }
+        startDate: { type: string, format: date }
+        endDate: { type: string, format: date, nullable: true }
+        active: { type: boolean }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        deletedAt: { type: string, format: date-time, nullable: true }
+    MedicationPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Medication' }
+        nextCursor: { type: string, nullable: true, description: 'null cuando no hay más páginas.' }
+    ScheduleRequest:
+      type: object
+      required: [medicationId, timeOfDay, daysOfWeek]
+      properties:
+        id: { type: string, format: uuid, description: Obligatorio en POST. En PUT es opcional y debe coincidir con el de la ruta. }
+        medicationId: { type: string, format: uuid }
+        timeOfDay: { type: string, pattern: '^\d{2}:\d{2}$', description: Hora local del usuario en formato estricto HH:mm de 24 horas., example: "08:00" }
+        daysOfWeek:
+          type: array
+          description: Lista no vacía y sin repetidos. Enteros ISO (1 = lunes ... 7 = domingo).
+          items: { type: integer, minimum: 1, maximum: 7 }
+    Schedule:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        medicationId: { type: string, format: uuid }
+        timeOfDay: { type: string, example: "08:00" }
+        daysOfWeek:
+          type: array
+          description: Se responde ordenado de forma ascendente.
+          items: { type: integer }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        deletedAt: { type: string, format: date-time, nullable: true }
+    SchedulePage:
+      type: object
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Schedule' }
+        nextCursor: { type: string, nullable: true }
+    IntakeStatus:
+      type: string
+      description: TAKEN (tomada), SKIPPED (el usuario decidió omitirla) o MISSED (pasó el tiempo sin registrarla).
+      enum: [TAKEN, SKIPPED, MISSED]
+    IntakeRequest:
+      type: object
+      required: [medicationId, scheduledAt, status]
+      properties:
+        id: { type: string, format: uuid, description: Obligatorio en POST. En PUT es opcional y debe coincidir con el de la ruta. }
+        medicationId: { type: string, format: uuid }
+        scheduleId: { type: string, format: uuid, nullable: true }
+        scheduledAt: { type: string, format: date-time }
+        status: { $ref: '#/components/schemas/IntakeStatus' }
+        takenAt: { type: string, format: date-time, nullable: true, description: Obligatorio si status es TAKEN; null en los demás casos. }
+    Intake:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        medicationId: { type: string, format: uuid }
+        scheduleId: { type: string, format: uuid, nullable: true }
+        scheduledAt: { type: string, format: date-time }
+        status: { $ref: '#/components/schemas/IntakeStatus' }
+        takenAt: { type: string, format: date-time, nullable: true }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        deletedAt: { type: string, format: date-time, nullable: true }
+    IntakePage:
+      type: object
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Intake' }
+        nextCursor: { type: string, nullable: true }
+    MedicationAdherence:
+      type: object
+      properties:
+        medicationId: { type: string, format: uuid }
+        name: { type: string }
+        total: { type: integer, format: int64 }
+        taken: { type: integer, format: int64 }
+        adherencePercent: { type: number, format: double, nullable: true }
+    AdherenceReport:
+      type: object
+      properties:
+        from: { type: string, format: date-time }
+        to: { type: string, format: date-time }
+        total: { type: integer, format: int64 }
+        taken: { type: integer, format: int64 }
+        skipped: { type: integer, format: int64 }
+        missed: { type: integer, format: int64 }
+        adherencePercent: { type: number, format: double, nullable: true }
+        byMedication:
+          type: array
+          items: { $ref: '#/components/schemas/MedicationAdherence' }
