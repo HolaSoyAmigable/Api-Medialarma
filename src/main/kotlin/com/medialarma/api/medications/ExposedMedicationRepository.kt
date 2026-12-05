@@ -12,6 +12,7 @@ import com.medialarma.api.common.isUniqueViolation
 import com.medialarma.api.common.toUtcOffset
 import com.medialarma.api.schedules.SchedulesTable
 import org.jetbrains.exposed.v1.core.*
+import org.jetbrains.exposed.v1.core.statements.UpdateBuilder
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.deleteWhere
 import org.jetbrains.exposed.v1.jdbc.insert
@@ -62,6 +63,7 @@ class ExposedMedicationRepository(private val database: Database) : MedicationRe
                     it[MedicationsTable.createdAt] = medication.createdAt.toUtcOffset()
                     it[MedicationsTable.updatedAt] = medication.updatedAt.toUtcOffset()
                     it[MedicationsTable.deletedAt] = medication.deletedAt?.toUtcOffset()
+                    it.writeExtras(medication.extras)
                 }
             }
             true
@@ -86,6 +88,7 @@ class ExposedMedicationRepository(private val database: Database) : MedicationRe
                 it[MedicationsTable.startDate] = input.startDate
                 it[MedicationsTable.endDate] = input.endDate
                 it[MedicationsTable.active] = input.active
+                it.writeExtras(input.extras)
                 it[MedicationsTable.updatedAt] = updatedAt.toUtcOffset()
             }
             if (updated == 0) null else selectMedication(id)
@@ -144,4 +147,19 @@ private fun ResultRow.toMedication() = Medication(
     updatedAt = this[MedicationsTable.updatedAt].toInstant(),
     deletedAt = this[MedicationsTable.deletedAt]?.toInstant(),
     photoUpdatedAt = this[MedicationsTable.photoUpdatedAt]?.toInstant(),
+    extras = MedicationExtras(
+        stock = this[MedicationsTable.stock],
+        refillThreshold = this[MedicationsTable.refillThreshold],
+        asNeeded = this[MedicationsTable.asNeeded],
+        maxDailyDoses = this[MedicationsTable.maxDailyDoses],
+        instructions = this[MedicationsTable.instructions].split(',').filter { it.isNotBlank() },
+    ),
 )
+
+private fun UpdateBuilder<*>.writeExtras(extras: MedicationExtras) {
+    this[MedicationsTable.stock] = extras.stock
+    this[MedicationsTable.refillThreshold] = extras.refillThreshold
+    this[MedicationsTable.asNeeded] = extras.asNeeded
+    this[MedicationsTable.maxDailyDoses] = extras.maxDailyDoses
+    this[MedicationsTable.instructions] = extras.instructions.joinToString(",")
+}

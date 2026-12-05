@@ -54,4 +54,28 @@ object MedicationRules {
         start != null && end.isBefore(start) -> "No puede ser anterior a startDate"
         else -> null
     }
+
+    // ---- V3: inventario, "según necesidad" e instrucciones ----
+
+    const val STOCK_MAX = 9999
+    const val REFILL_THRESHOLD_MAX = 999
+    const val MAX_DAILY_DOSES_MAX = 24
+
+    /** Instrucciones fijas (la app muestra el texto de cada una). */
+    val INSTRUCTIONS = listOf("WITH_FOOD", "EMPTY_STOMACH", "BEFORE_BED", "WITH_WATER", "NO_DAIRY")
+
+    fun stockIssue(stock: Int?): String? =
+        if (stock == null || stock in 0..STOCK_MAX) null else "Debe estar entre 0 y $STOCK_MAX"
+
+    fun refillThresholdIssue(threshold: Int?): String? =
+        if (threshold == null || threshold in 0..REFILL_THRESHOLD_MAX) null else "Debe estar entre 0 y $REFILL_THRESHOLD_MAX"
+
+    fun maxDailyDosesIssue(max: Int?): String? =
+        if (max == null || max in 1..MAX_DAILY_DOSES_MAX) null else "Debe estar entre 1 y $MAX_DAILY_DOSES_MAX"
+
+    fun instructionsIssue(codes: List<String>): String? = when {
+        codes.any { it !in INSTRUCTIONS } -> "Valores permitidos: ${INSTRUCTIONS.joinToString(", ")}"
+        codes.size != codes.toSet().size -> "No puede tener valores repetidos"
+        else -> null
+    }
 }

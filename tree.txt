@@ -142,7 +142,8 @@
 │   │       ├── db
 │   │       │   └── migration
 │   │       │       ├── V1__init.sql
-│   │       │       └── V2__roles_fotos_cuidadores_push.sql
+│   │       │       ├── V2__roles_fotos_cuidadores_push.sql
+│   │       │       └── V3__inventario_segun_necesidad_instrucciones_telefono.sql
 │   │       ├── openapi
 │   │       │   └── documentation.yaml
 │   │       ├── application.yaml
@@ -187,7 +188,8 @@
 │       │               │   ├── FakeMedicationRepository.kt
 │       │               │   ├── MedicationRoutesTest.kt
 │       │               │   ├── MedicationServiceTest.kt
-│       │               │   └── MedicationValidationTest.kt
+│       │               │   ├── MedicationValidationTest.kt
+│       │               │   └── V3RulesTest.kt
 │       │               ├── plugins
 │       │               │   └── LoggingPrivacyTest.kt
 │       │               ├── schedules

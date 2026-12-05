@@ -17,7 +17,8 @@ interface UserRepository {
     suspend fun findCredentialsByEmail(email: String): UserCredentials?
 
     /** Devuelve el usuario actualizado, o null si no existe. */
-    suspend fun updateProfile(id: UUID, displayName: String, timezone: String, updatedAt: Instant): User?
+    /** [phone] null borra el teléfono (PUT reemplaza los campos modificables). */
+    suspend fun updateProfile(id: UUID, displayName: String, timezone: String, updatedAt: Instant, phone: String? = null): User?
 
     /** Borrado físico; la base elimina en cascada todos sus datos y tokens. Devuelve false si no existía. */
     suspend fun delete(id: UUID): Boolean

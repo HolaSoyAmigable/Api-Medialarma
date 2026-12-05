@@ -12,12 +12,16 @@ data class UserResponse(
     val createdAt: String,
     /** PATIENT o CAREGIVER. */
     val role: String,
+    /** null si no lo ha capturado. */
+    val phone: String?,
 )
 
 @Serializable
 data class UpdateProfileRequest(
     val displayName: String = "",
     val timezone: String = "",
+    /** Opcional; null o vacío lo borra. */
+    val phone: String? = null,
 )
 
 fun User.toResponse() = UserResponse(
@@ -27,9 +31,11 @@ fun User.toResponse() = UserResponse(
     timezone = timezone,
     createdAt = createdAt.toString(),
     role = role.name,
+    phone = phone,
 )
 
 fun UpdateProfileRequest.validate() = validateFields {
     field("displayName", UserRules.displayNameIssue(UserRules.normalizeDisplayName(displayName)))
     field("timezone", UserRules.timezoneIssue(timezone))
+    field("phone", UserRules.phoneIssue(UserRules.normalizePhone(phone)))
 }

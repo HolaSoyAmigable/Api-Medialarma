@@ -1,41 +1,52 @@
-﻿ESTADO ACTUAL - API REST MEDIALARMA
-Fecha de corte: 4 de noviembre de 2026
+ESTADO ACTUAL - API REST MEDIALARMA
+Fecha de corte: 4 de diciembre de 2026
 
 1. VERSIONES
-- Kotlin 2.4.0, Ktor 3.6.0 (Netty), JDK 21
-- Exposed 1.3.1, Koin 4.2.2, Flyway 12.6.0, HikariCP 7.1.0
+- Kotlin 2.4, Ktor 3.6 (Netty), JDK 21
+- Exposed 1.3, Koin, Flyway, HikariCP, Firebase Admin SDK 9.10
 - PostgreSQL 16 (imagen postgres:16-alpine)
 
 2. ESTADO DEL CÓDIGO
 - Fases 1 a 8 completas y verificadas (suite de tests y prueba manual).
-- Fase 8A: plugin DefaultHeaders (Cache-Control: no-store, X-Content-Type-Options: nosniff).
-- Fase 8B: plugin XForwardedHeaders con useLastProxy(), instalado antes de RateLimit.
-- Fase 9 (despliegue): PENDIENTE.
+- Unidad 4 completa (commit 0faf449):
+  - Roles PATIENT y CAREGIVER; vínculo paciente-cuidador con código de 6 caracteres (24 h, un solo uso).
+  - Foto del medicamento (JPEG o PNG, máx. 2 MB, tabla medication_photos).
+  - Registro de dispositivos (POST/DELETE /devices) y avisos push con Firebase Cloud Messaging
+    cuando una toma queda SKIPPED o MISSED (solo tomas de las últimas 24 h, en segundo plano,
+    envío en bloques de 500 y borrado de tokens inválidos).
+  - Formulario de contacto (POST /contact).
+- Migraciones: V1__init, V2__roles_fotos_cuidadores_push, V3__inventario_segun_necesidad_instrucciones_telefono.
+- V3: stock, refillThreshold, asNeeded, maxDailyDoses, instructions y teléfono del paciente (botón Llamar del push).
+- Decisión de diseño: una toma sin respuesta se marca OLVIDADA (MISSED) a los 45 min en la app
+  (alarma + recordatorios a los 15 y 30 min); así el cuidador recibe el aviso.
+  Reemplaza la decisión anterior de dejarla pendiente.
 
-3. PRUEBA MANUAL LOCAL (aprobada)
-- /api/v1/health 200 con cabeceras; registro 201; ruta protegida 401;
-  /docs 200; límite por IP: diez 401 y un 429; otra IP 401.
-- Observación: /auth/* también devuelve X-RateLimit-*, no documentado en 6.8.
+3. FASE 9 - DESPLIEGUE: ARCHIVOS LISTOS, SIN DESPLEGAR
+- Listos: Dockerfile, .dockerignore, docker-compose.yml (db, api, caddy), Caddyfile (HTTPS automático,
+  64 KB de cuerpo y 2 MB en la foto), .env.example, scripts/deploy.ps1, backup.sh, restore-test.sh,
+  loadtest/medialarma.js.
+- Guía paso a paso: docs/DESPLIEGUE.md.
+- Cambios propuestos al contrato: docs/cambios-al-contrato-fase9.md (pendiente de pegar en la documentación).
 
-4. VARIABLES DE ENTORNO (sección 10.5 del contrato)
-DB_URL, DB_USER, DB_PASSWORD, JWT_SECRET, JWT_ISSUER, JWT_AUDIENCE, JAVA_OPTS.
-Verificar contra application.yaml incluido en contexto.txt.
+4. VARIABLES DE ENTORNO (producción, archivo .env en el servidor)
+DOMAIN, DB_PASSWORD, JWT_SECRET y, opcional, FIREBASE_CREDENTIALS.
+APP_ENV=production, JWT_ISSUER y JWT_AUDIENCE van fijos en docker-compose.yml.
 
-5. INFRAESTRUCTURA
-- Proveedor: AWS Learner Lab (cuenta de estudiante).
-- Región: us-east-1 (Norte de Virginia).
-- Instancia: t3.small (2 GB). Ubuntu Server 24.04 LTS, volumen gp3 de 20 GB cifrado.
-- Orquestación: Docker Compose (db, api, caddy). Caddy con HTTPS automático.
-- Dominio: PENDIENTE (se creará en DuckDNS apuntando a la IP de la instancia).
-- IP elástica: PENDIENTE de confirmar en el lab.
-- Acceso SSH: .pem del key pair y IP pública del administrador (para el puerto 22).
+5. INFRAESTRUCTURA PLANEADA
+- Proveedor: AWS Learner Lab (cuenta de estudiante), región us-east-1.
+- Instancia: t3.small (2 GB), Ubuntu Server 24.04 LTS, volumen gp3 de 20 GB cifrado.
+- Orquestación: Docker Compose (db, api, caddy). Caddy con certificado de Let's Encrypt.
+- Dominio: medialarma.duckdns.org (es el que usa la app en su build release).
 
-6. FUERA DE ALCANCE
-- Sin Kubernetes, ECS, RDS, notificaciones push ni cambios de código.
-
-7. PENDIENTES
-[ ] Dominio DuckDNS creado y apuntando a la IP.
-[ ] Confirmar IP elástica en el lab.
-[ ] Confirmar créditos restantes y si la IP cambia al detener la instancia.
-[ ] Presupuesto con alerta en AWS.
-[ ] Borrar contenedor pg-verif y el usuario de prueba local.
+6. PENDIENTES
+[ ] Crear la instancia EC2 y el grupo de seguridad (22 solo mi IP, 80 y 443 abiertos).
+[ ] Asignar y asociar la IP elástica (confirmar que el lab lo permite).
+[ ] Crear el dominio medialarma en DuckDNS apuntando a la IP (si no está libre, cambiar
+    API_BASE_URL del build release en app/build.gradle.kts).
+[ ] Instalar Docker, subir el proyecto, crear el .env en el servidor y levantar con docker compose.
+[ ] Subir la cuenta de servicio de Firebase y activar el volumen en docker-compose.yml (push).
+[ ] Verificar /health, /docs y la lista de seguridad (sección 12 de DESPLIEGUE.md).
+[ ] Programar el respaldo diario y hacer una prueba de restauración.
+[ ] Confirmar créditos restantes del lab y poner presupuesto con alerta en AWS.
+[ ] Probar la app (build release) contra el servidor.
+[ ] Borrar el contenedor pg-verif y el usuario de prueba local.

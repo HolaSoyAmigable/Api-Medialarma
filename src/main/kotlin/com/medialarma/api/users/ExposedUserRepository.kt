@@ -53,10 +53,12 @@ class ExposedUserRepository(private val database: Database) : UserRepository {
         displayName: String,
         timezone: String,
         updatedAt: Instant,
+        phone: String?,
     ): User? = database.dbQuery {
         val updated = UsersTable.update({ UsersTable.id eq id }) {
             it[UsersTable.displayName] = displayName
             it[UsersTable.timezone] = timezone
+            it[UsersTable.phone] = phone
             it[UsersTable.updatedAt] = updatedAt.toUtcOffset()
         }
         if (updated == 0) {
@@ -79,4 +81,5 @@ private fun ResultRow.toUser() = User(
     createdAt = this[UsersTable.createdAt].toInstant(),
     updatedAt = this[UsersTable.updatedAt].toInstant(),
     role = Role.fromText(this[UsersTable.role]) ?: Role.PATIENT,
+    phone = this[UsersTable.phone],
 )

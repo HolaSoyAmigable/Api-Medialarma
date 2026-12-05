@@ -19,7 +19,7 @@ fun Route.userRoutes(userService: UserService) {
         put {
             val request = call.receive<UpdateProfileRequest>()
             request.validate()
-            call.respond(userService.updateProfile(call.userId(), request.displayName, request.timezone).toResponse())
+            call.respond(userService.updateProfile(call.userId(), request.displayName, request.timezone, request.phone).toResponse())
         }
 
         delete {

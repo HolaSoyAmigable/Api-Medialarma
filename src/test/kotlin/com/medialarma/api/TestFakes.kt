@@ -54,9 +54,15 @@ class FakeUserRepository : UserRepository {
     override suspend fun findCredentialsByEmail(email: String): UserCredentials? =
         users.values.firstOrNull { it.user.email.equals(email, ignoreCase = true) }
 
-    override suspend fun updateProfile(id: UUID, displayName: String, timezone: String, updatedAt: Instant): User? {
+    override suspend fun updateProfile(
+        id: UUID,
+        displayName: String,
+        timezone: String,
+        updatedAt: Instant,
+        phone: String?,
+    ): User? {
         val current = users[id] ?: return null
-        val updated = current.user.copy(displayName = displayName, timezone = timezone, updatedAt = updatedAt)
+        val updated = current.user.copy(displayName = displayName, timezone = timezone, updatedAt = updatedAt, phone = phone)
         users[id] = current.copy(user = updated)
         return updated
     }

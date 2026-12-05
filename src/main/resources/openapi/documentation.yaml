@@ -593,7 +593,7 @@ paths:
       tags: [Estadísticas]
       summary: Adherencia en un rango de fechas
       description: |
-        `adherencePercent` = tomadas ÷ total × 100, redondeado a un decimal; es `null` si el total es 0. No se cuentan tomas borradas.
+        `adherencePercent` = tomadas ÷ total × 100, redondeado a un decimal; es `null` si el total es 0. No se cuentan tomas borradas ni las de medicamentos `asNeeded` (no tienen horario que cumplir).
         `to` debe ser posterior a `from` (si no, `VALIDATION_ERROR` en `to`) y el rango no puede superar 366 días exactos.
         `byMedication` va ordenado por nombre (sin distinguir mayúsculas) y por id si empatan, e incluye medicamentos ya borrados (el historial se conserva).
       operationId: getAdherence
@@ -1025,6 +1025,7 @@ components:
       properties:
         displayName: { type: string, minLength: 1, maxLength: 60 }
         timezone: { type: string }
+        phone: { type: string, nullable: true, maxLength: 20, description: 'Opcional; null o vacío lo borra. De 7 a 15 dígitos.' }
     User:
       type: object
       properties:
@@ -1034,6 +1035,7 @@ components:
         timezone: { type: string }
         createdAt: { type: string, format: date-time }
         role: { type: string, enum: [PATIENT, CAREGIVER] }
+        phone: { type: string, nullable: true }
     Tokens:
       type: object
       properties:
@@ -1057,6 +1059,14 @@ components:
         startDate: { type: string, format: date }
         endDate: { type: string, format: date, nullable: true, description: No puede ser anterior a startDate. }
         active: { type: boolean, default: true }
+        stock: { type: integer, nullable: true, minimum: 0, maximum: 9999, description: 'Pastillas que quedan; null = no se lleva la cuenta.' }
+        refillThreshold: { type: integer, nullable: true, minimum: 0, maximum: 999, description: 'Avisar al llegar a esta cantidad.' }
+        asNeeded: { type: boolean, default: false, description: 'Solo cuando se necesita: sin horarios ni alarmas; no cuenta en el cumplimiento.' }
+        maxDailyDoses: { type: integer, nullable: true, minimum: 1, maximum: 24, description: 'Máximo al día; solo se guarda si asNeeded es true.' }
+        instructions:
+          type: array
+          items: { type: string, enum: [WITH_FOOD, EMPTY_STOMACH, BEFORE_BED, WITH_WATER, NO_DAIRY] }
+          description: Sin repetir; se devuelven en el orden de la lista.
     Medication:
       type: object
       properties:
@@ -1071,6 +1081,13 @@ components:
         updatedAt: { type: string, format: date-time }
         deletedAt: { type: string, format: date-time, nullable: true }
         photoUpdatedAt: { type: string, format: date-time, nullable: true, description: Cuándo se subió la foto actual; null si no tiene. }
+        stock: { type: integer, nullable: true }
+        refillThreshold: { type: integer, nullable: true }
+        asNeeded: { type: boolean }
+        maxDailyDoses: { type: integer, nullable: true }
+        instructions:
+          type: array
+          items: { type: string }
     MedicationPage:
       type: object
       properties:
@@ -1180,6 +1197,7 @@ components:
         displayName: { type: string }
         email: { type: string }
         linkedAt: { type: string, format: date-time }
+        phone: { type: string, nullable: true, description: 'Teléfono que la cuenta compartió en su perfil.' }
     PatientIntake:
       type: object
       properties:

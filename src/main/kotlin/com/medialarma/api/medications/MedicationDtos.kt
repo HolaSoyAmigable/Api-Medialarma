@@ -19,6 +19,12 @@ data class MedicationRequest(
     val startDate: String = "",
     val endDate: String? = null,
     val active: Boolean = true,
+    // V3: opcionales; si no vienen, el medicamento queda sin inventario, con horario y sin instrucciones.
+    val stock: Int? = null,
+    val refillThreshold: Int? = null,
+    val asNeeded: Boolean = false,
+    val maxDailyDoses: Int? = null,
+    val instructions: List<String> = emptyList(),
 )
 
 // Sin valores por defecto: así los nulos (notes, endDate, deletedAt) sí aparecen en el JSON, como pide el contrato.
@@ -36,6 +42,11 @@ data class MedicationResponse(
     val deletedAt: String?,
     /** Cuándo se subió la foto actual; null si no tiene (GET /medications/{id}/photo da 404). */
     val photoUpdatedAt: String?,
+    val stock: Int?,
+    val refillThreshold: Int?,
+    val asNeeded: Boolean,
+    val maxDailyDoses: Int?,
+    val instructions: List<String>,
 )
 
 fun Medication.toResponse() = MedicationResponse(
@@ -50,6 +61,11 @@ fun Medication.toResponse() = MedicationResponse(
     updatedAt = updatedAt.toString(),
     deletedAt = deletedAt?.toString(),
     photoUpdatedAt = photoUpdatedAt?.toString(),
+    stock = extras.stock,
+    refillThreshold = extras.refillThreshold,
+    asNeeded = extras.asNeeded,
+    maxDailyDoses = extras.maxDailyDoses,
+    instructions = extras.instructions,
 )
 
 fun MedicationRequest.validateForCreate(): NewMedication {
@@ -100,6 +116,18 @@ private fun MedicationRequest.validateInput(validator: Validator): MedicationInp
     validator.field("notes", MedicationRules.notesIssue(cleanNotes))
     validator.field("startDate", MedicationRules.startDateIssue(start))
     validator.field("endDate", MedicationRules.endDateIssue(endDate, start, end))
+    validator.field("stock", MedicationRules.stockIssue(stock))
+    validator.field("refillThreshold", MedicationRules.refillThresholdIssue(refillThreshold))
+    validator.field("maxDailyDoses", MedicationRules.maxDailyDosesIssue(maxDailyDoses))
+    validator.field("instructions", MedicationRules.instructionsIssue(instructions))
 
-    return if (start == null) null else MedicationInput(cleanName, cleanDosage, cleanNotes, start, end, active)
+    val extras = MedicationExtras(
+        stock = stock,
+        refillThreshold = refillThreshold,
+        asNeeded = asNeeded,
+        // El límite diario solo tiene sentido "según necesidad".
+        maxDailyDoses = if (asNeeded) maxDailyDoses else null,
+        instructions = MedicationRules.INSTRUCTIONS.filter { it in instructions },
+    )
+    return if (start == null) null else MedicationInput(cleanName, cleanDosage, cleanNotes, start, end, active, extras)
 }

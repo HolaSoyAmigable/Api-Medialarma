@@ -14,7 +14,8 @@ docker compose -f docker-compose.dev.yml up -d   # PostgreSQL en 127.0.0.1:5432
 .\gradlew.bat run                                 # API en http://localhost:8080/api/v1
 ```
 
-Flyway crea o actualiza las tablas al arrancar (`V1__init.sql`, `V2__roles_fotos_cuidadores_push.sql`).
+Flyway crea o actualiza las tablas al arrancar (`V1__init.sql`, `V2__roles_fotos_cuidadores_push.sql`,
+`V3__inventario_segun_necesidad_instrucciones_telefono.sql`).
 Pruebas: `.\gradlew.bat test` (usan Testcontainers: Docker Desktop debe estar abierto).
 
 ## Variables de entorno
@@ -63,6 +64,23 @@ cuidadores con Firebase Cloud Messaging (en segundo plano: la respuesta no esper
 - Usa el canal Android `caregiver_alerts` de la app y lleva en `data`: `type=dose_not_taken`, `patientId` e `intakeId`,
   para que al tocarlo la app abra a ese paciente.
 - Los tokens que Firebase reporta como inexistentes (app desinstalada) se borran solos.
+
+## Campos de la V3
+
+Todos son opcionales en las peticiones, así que una app anterior sigue funcionando sin cambios.
+
+| Recurso | Campo | Reglas |
+|---|---|---|
+| Medicamento | `stock` | Pastillas que quedan, 0 a 9999, o `null` si no se lleva inventario. |
+| Medicamento | `refillThreshold` | Umbral de aviso de "pocas pastillas", 0 a 999 (`null` = el de la app, 5). |
+| Medicamento | `asNeeded` | `true` = "solo cuando lo necesito": sin alarmas y fuera del cumplimiento. |
+| Medicamento | `maxDailyDoses` | Máximo de tomas al día, 1 a 24; solo se guarda si `asNeeded` es `true`. |
+| Medicamento | `instructions` | Lista de `WITH_FOOD`, `EMPTY_STOMACH`, `BEFORE_BED`, `WITH_WATER`, `NO_DAIRY` (sin repetir). |
+| Perfil | `phone` | Teléfono del paciente: 7 a 15 dígitos, se permiten `+`, espacios, guiones y paréntesis. Vacío lo borra. |
+
+- `GET /stats/adherence` (y el del cuidador) **no cuenta** las tomas de medicamentos "según necesidad".
+- `GET /caregiver/patients` incluye el `phone` de cada paciente, y el push de toma no realizada lo manda en
+  `data.patientPhone` para que la notificación ofrezca **Llamar**.
 
 ## Foto del medicamento
 

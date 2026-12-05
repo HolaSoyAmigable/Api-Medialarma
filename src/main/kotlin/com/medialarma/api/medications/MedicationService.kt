@@ -42,6 +42,7 @@ class MedicationService(
             startDate = input.startDate,
             endDate = input.endDate,
             active = input.active,
+            extras = input.extras,
             createdAt = now,
             updatedAt = now,
             deletedAt = null,

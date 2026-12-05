@@ -131,4 +131,5 @@ private fun ResultRow.toLinkedUser() = LinkedUser(
     displayName = this[UsersTable.displayName],
     email = this[UsersTable.email],
     linkedAt = this[CaregiverLinksTable.createdAt].toInstant(),
+    phone = this[UsersTable.phone],
 )

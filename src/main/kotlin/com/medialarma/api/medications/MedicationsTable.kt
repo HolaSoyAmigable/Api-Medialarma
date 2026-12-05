@@ -18,6 +18,11 @@ object MedicationsTable : Table("medications") {
     val updatedAt = timestampWithTimeZone("updated_at")
     val deletedAt = timestampWithTimeZone("deleted_at").nullable()
     val photoUpdatedAt = timestampWithTimeZone("photo_updated_at").nullable()
+    val stock = integer("stock").nullable()
+    val refillThreshold = integer("refill_threshold").nullable()
+    val asNeeded = bool("as_needed")
+    val maxDailyDoses = integer("max_daily_doses").nullable()
+    val instructions = varchar("instructions", 100)
 
     override val primaryKey = PrimaryKey(id)
 }

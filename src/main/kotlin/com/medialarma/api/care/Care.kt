@@ -13,6 +13,8 @@ data class LinkedUser(
     val displayName: String,
     val email: String,
     val linkedAt: Instant,
+    /** Teléfono que la cuenta compartió en su perfil (para "Llamar"); null si no tiene. */
+    val phone: String? = null,
 )
 
 /** Toma de un paciente vista por su cuidador: con el nombre del medicamento y sin datos de sincronización. */

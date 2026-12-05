@@ -15,6 +15,7 @@ data class LinkedUserResponse(
     val displayName: String,
     val email: String,
     val linkedAt: String,
+    val phone: String?,
 )
 
 // Sin valores por defecto: así takenAt (null si no se tomó) sí aparece en el JSON.
@@ -30,7 +31,7 @@ data class PatientIntakeResponse(
 
 fun LinkCode.toResponse() = LinkCodeResponse(code, expiresAt.toString())
 
-fun LinkedUser.toResponse() = LinkedUserResponse(id.toString(), displayName, email, linkedAt.toString())
+fun LinkedUser.toResponse() = LinkedUserResponse(id.toString(), displayName, email, linkedAt.toString(), phone)
 
 fun PatientIntake.toResponse() = PatientIntakeResponse(
     id = id.toString(),

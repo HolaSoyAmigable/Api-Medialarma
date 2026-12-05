@@ -46,4 +46,23 @@ object UserRules {
 
     fun timezoneIssue(timezone: String): String? =
         if (timezone in knownZones) null else "Debe ser un identificador IANA válido, por ejemplo $DEFAULT_TIMEZONE"
+
+    // ---- Teléfono (V3) ----
+
+    private const val PHONE_MAX_LENGTH = 20
+    private val PHONE_CHARS = Regex("""^\+?[0-9 ()-]+$""")
+
+    /** Quita espacios en los extremos; vacío cuenta como "sin teléfono". */
+    fun normalizePhone(phone: String?): String? = phone?.trim()?.ifEmpty { null }
+
+    /** Dígitos, espacios, paréntesis, guiones y un + inicial; de 7 a 15 dígitos (formato internacional E.164). */
+    fun phoneIssue(phone: String?): String? {
+        if (phone == null) return null
+        val digits = phone.count { it.isDigit() }
+        return when {
+            phone.length > PHONE_MAX_LENGTH -> "Debe tener máximo $PHONE_MAX_LENGTH caracteres"
+            !PHONE_CHARS.matches(phone) || digits !in 7..15 -> "Escribe un teléfono válido, por ejemplo 961 123 4567"
+            else -> null
+        }
+    }
 }

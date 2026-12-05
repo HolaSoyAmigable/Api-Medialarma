@@ -72,7 +72,7 @@ class CareService(
             throw AppException.Conflict("ALREADY_LINKED", "Ya acompañas a este paciente")
         }
         val patient = users.findById(found.patientId) ?: throw invalidCode()
-        return LinkedUser(patient.id, patient.displayName, patient.email, now)
+        return LinkedUser(patient.id, patient.displayName, patient.email, now, patient.phone)
     }
 
     /** Idempotente, igual que removeCaregiver. */

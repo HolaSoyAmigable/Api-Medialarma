@@ -17,6 +17,7 @@ class ExposedStatsRepository(private val database: Database) : StatsRepository {
      * SELECT i.medication_id, m.name, i.status, COUNT(i.id)
      * FROM intakes i JOIN medications m ON m.id = i.medication_id
      * WHERE i.user_id = ? AND i.deleted_at IS NULL AND i.scheduled_at >= ? AND i.scheduled_at < ?
+     *   AND m.as_needed = FALSE   -- los medicamentos "según necesidad" no tienen tomas programadas que cumplir
      * GROUP BY i.medication_id, m.name, i.status
      *
      * Exposed no tiene COUNT(*) FILTER (WHERE ...), así que se agrupa también por estado y el servicio
@@ -35,7 +36,8 @@ class ExposedStatsRepository(private val database: Database) : StatsRepository {
                 (IntakesTable.userId eq userId) and
                         IntakesTable.deletedAt.isNull() and
                         (IntakesTable.scheduledAt greaterEq from.toUtcOffset()) and
-                        (IntakesTable.scheduledAt less to.toUtcOffset())
+                        (IntakesTable.scheduledAt less to.toUtcOffset()) and
+                        (MedicationsTable.asNeeded eq false)
             }
             .groupBy(IntakesTable.medicationId, MedicationsTable.name, IntakesTable.status)
             .map { row ->

@@ -56,11 +56,13 @@ class DoseAlertNotifier(
         val message = PushMessage(
             title = "${patient.displayName} $verb una toma",
             body = "${medication?.name ?: "Un medicamento"} de las $time",
-            data = mapOf(
-                "type" to TYPE_DOSE_NOT_TAKEN,
-                "patientId" to patientId.toString(),
-                "intakeId" to intake.id.toString(),
-            ),
+            data = buildMap {
+                put("type", TYPE_DOSE_NOT_TAKEN)
+                put("patientId", patientId.toString())
+                put("intakeId", intake.id.toString())
+                // Con la app abierta, el aviso agrega el botón "Llamar" con este número.
+                patient.phone?.let { put("patientPhone", it) }
+            },
         )
         val invalid = sender.send(tokens, message)
         devices.deleteTokens(invalid)

@@ -13,12 +13,13 @@ class UserService(
         users.findById(userId) ?: throw notFound()
 
     /** Los datos ya deben haber pasado UpdateProfileRequest.validate(). */
-    suspend fun updateProfile(userId: UUID, displayName: String, timezone: String): User =
+    suspend fun updateProfile(userId: UUID, displayName: String, timezone: String, phone: String? = null): User =
         users.updateProfile(
             id = userId,
             displayName = UserRules.normalizeDisplayName(displayName),
             timezone = timezone,
             updatedAt = clock.nowUtc(),
+            phone = UserRules.normalizePhone(phone),
         ) ?: throw notFound()
 
     /** Idempotente: borrar una cuenta que ya no existe también termina bien. */

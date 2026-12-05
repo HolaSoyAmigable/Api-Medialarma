@@ -11,6 +11,8 @@ data class User(
     val createdAt: Instant,
     val updatedAt: Instant,
     val role: Role = Role.PATIENT,
+    /** Teléfono opcional; solo lo ven las cuentas vinculadas (botón "Llamar"). */
+    val phone: String? = null,
 )
 
 /** PATIENT toma medicamentos; CAREGIVER acompaña a uno o varios pacientes (solo consulta). */
